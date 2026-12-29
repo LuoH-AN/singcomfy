@@ -55,7 +55,7 @@ adb version
 ## Check everything works
 
 ```powershell
-.\gradlew assembleDebug
+.\gradlew assemblePlayDebug assembleGithubDebug
 ```
 
 The first run downloads a lot and takes a few minutes. It should end with `BUILD SUCCESSFUL`.

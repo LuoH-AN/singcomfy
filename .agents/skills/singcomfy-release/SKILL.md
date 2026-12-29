@@ -25,7 +25,7 @@ Confirm with the user (unless already specified):
    Releases should be cut from `main` with no unintended uncommitted edits.
 2. Run targeted checks for the targets being released:
    - **Android:** `.\gradlew.bat :app:compilePlayDebugKotlin :app:compileGithubDebugKotlin --console=plain`
-   - **Desktop:** `Push-Location desktop; npx tsc --noEmit; Pop-Location`
+   - **Desktop:** `Push-Location desktop; pnpm run typecheck; Pop-Location`
 3. Verify Play-flavor safety if Android UI changed: ensure no Live FX, self-updater, or in-app donation UI/links leak into `app/src/play/`.
 
 ## 3. Bump Versions & Commit

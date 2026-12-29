@@ -35,7 +35,7 @@ Keep **both** `singfx-release.jks` and `keystore.properties` in at least two of 
 2. A private cloud folder: Google Drive, OneDrive (not a shared folder).
 3. A password manager that stores files (1Password, Bitwarden). Also save the two passwords there as text.
 
-Test a backup once: copy it to another folder, point `storeFile` at it, run `.\gradlew assembleRelease`, and check the fingerprint (see [guide 3](03-release.md#step-2-build-the-signed-release)).
+Test a backup once: copy it to another folder, point `storeFile` at it, run `.\gradlew assembleGithubRelease`, and check the fingerprint (see [guide 3](03-release.md#step-2-build-the-signed-release)).
 
 ## Set it up on a new PC
 
@@ -47,9 +47,9 @@ Test a backup once: copy it to another folder, point `storeFile` at it, run `.\g
 ## How the build uses it
 
 `app/build.gradle.kts` reads `keystore.properties` from the project folder:
-- **File present:** release builds are signed with your key (`SingComfy-<version>-release.apk`).
-- **File missing:** `assembleRelease` fails so you can't accidentally build an un-updatable release APK.
-- `.\gradlew assembleRelease -PsignWithDebug` forces the debug key on purpose for local testing only and writes `SingComfy-<version>-release-debugsigned.apk` (**never publish it**).
+- **File present:** release builds are signed with your key (`SingComfy-<version>-<flavor>-release.apk`).
+- **File missing:** `assemblePlayRelease`, `assembleGithubRelease`, and `bundlePlayRelease` fail so you can't accidentally build an un-updatable release artifact.
+- `.\gradlew assemblePlayRelease -PsignWithDebug` forces the debug key on purpose for local testing only and writes `SingComfy-<version>-play-release-debugsigned.apk` (**never publish it**).
 
 ## Play Store note
 
