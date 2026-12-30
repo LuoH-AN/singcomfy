@@ -218,20 +218,26 @@ function drawCamera(ctx: CanvasRenderingContext2D, state: CompositorFrameState, 
   const camera = state.cameraVideo!
   const fx = state.effects
   const w = RECORD_WIDTH, h = RECORD_HEIGHT - top
-  const foreground = state.background.compose(camera, fx)
+  const frame = state.background.compose(camera, fx, state.backdropMedia)
   ctx.save()
-  if (fx.background !== 'None') {
-    const media = state.backdropMedia
-    if (fx.background === 'Replace' && media &&
-        (media instanceof HTMLVideoElement ? media.readyState >= 2 : media.naturalWidth > 0)) {
-      drawCover(ctx, media, 0, top, w, h)
-    } else {
-      ctx.filter = 'blur(14px)'
-      drawCover(ctx, state.background.blurSource ?? camera, 0, top, w, h, true)
+  if (state.background.usesGpu) {
+    // WebGL2 pipeline already composited background (bokeh/replace), beauty, fill light, and 3D LUT
+    if (frame) drawCover(ctx, frame, 0, top, w, h, true)
+  } else {
+    // Graceful 2D fallback when WebGL2 is unavailable
+    if (fx.background !== 'None') {
+      const media = state.backdropMedia
+      if (fx.background === 'Replace' && media &&
+          (media instanceof HTMLVideoElement ? media.readyState >= 2 : media.naturalWidth > 0)) {
+        drawCover(ctx, media, 0, top, w, h)
+      } else {
+        ctx.filter = 'blur(14px)'
+        drawCover(ctx, state.background.blurSource ?? camera, 0, top, w, h, true)
+      }
     }
+    ctx.filter = cameraFilter(fx)
+    if (frame) drawCover(ctx, frame, 0, top, w, h, true)
   }
-  ctx.filter = cameraFilter(fx)
-  if (foreground) drawCover(ctx, foreground, 0, top, w, h, true)
   ctx.restore()
 }
 

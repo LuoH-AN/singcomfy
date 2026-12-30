@@ -6,7 +6,7 @@ import type { FxParams, RecorderLayout, RecorderVideoRect } from '@shared/types'
 import type { LocalAudioEngine } from '../audio/localAudioEngine'
 import { formatVoiceGain, startMixPlayback, styles, type ListeningMode, type StyleSelection } from '../recorder/mixEngine'
 import { MIX_PRESETS_EVENT, isCustomStyle, loadCustomPresets, presetFromSelection, customPresetId } from '../recorder/mixPresets'
-import { cameraFilter, CameraBackground, defaultCamera, looks, type CameraEffects } from '../recorder/cameraEffects'
+import { applyLutToThumbnail, CameraBackground, defaultCamera, looks, type CameraEffects } from '../recorder/cameraEffects'
 import { RangeSlider } from './RangeSlider'
 import {
   renderCompositorFrame,
@@ -388,6 +388,7 @@ export function RecorderDockPanel({
   useEffect(() => {
     if (trackFace) return background.track('face', setFaceStatus)
   }, [background, trackFace, selectedCameraId])
+  useEffect(() => () => background.dispose(), [background])
 
   // Acquire webcam when needed
   useEffect(() => {
@@ -604,9 +605,14 @@ export function RecorderDockPanel({
         lastThumbnail = now
         const side = Math.min(cameraEl.videoWidth, cameraEl.videoHeight)
         const x = (cameraEl.videoWidth - side) / 2, y = (cameraEl.videoHeight - side) / 2
-        for (const preview of strip.querySelectorAll('canvas')) {
-          preview.getContext('2d')?.drawImage(cameraEl, x, y, side, side, 0, 0, preview.width, preview.height)
-        }
+        const canvases = strip.querySelectorAll('canvas')
+        canvases.forEach((preview, idx) => {
+          const pctx = preview.getContext('2d', { willReadFrequently: true })
+          if (!pctx) return
+          pctx.drawImage(cameraEl, x, y, side, side, 0, 0, preview.width, preview.height)
+          const look = looks[idx]
+          if (look) applyLutToThumbnail(pctx, look, 0.85)
+        })
       }
       const canvas = previewCanvasRef.current
       if (canvas && studioActive && !sessionRef.current) {
@@ -1008,7 +1014,6 @@ export function RecorderDockPanel({
                           width={64}
                           height={64}
                           aria-hidden="true"
-                          style={{ filter: cameraFilter({ ...defaultCamera, look }) }}
                         />
                         <span>{look}</span>
                       </button>
@@ -1299,13 +1304,16 @@ export function RecorderDockPanel({
                   />
                 </div>
               ) : null}
-              {(['smoothing', 'tone', 'lighting', 'eyes', 'glow'] as const).map(key => {
+              {(['smoothing', 'tone', 'lighting', 'eyes', 'glow', 'lipTint', 'teeth', 'slim'] as const).map(key => {
                 const label = {
                   smoothing: 'Skin smoothing',
                   tone: 'Skin tone',
-                  lighting: 'Face lighting',
-                  eyes: 'Eye detail',
+                  lighting: 'Face relight & under-eye',
+                  eyes: 'Eye clarity & catchlight',
                   glow: 'Soft glow',
+                  lipTint: 'Natural lip tint',
+                  teeth: 'Teeth brighten',
+                  slim: 'Subtle face contour',
                 }[key]
                 return (
                   <div className="rec-field" key={key}>

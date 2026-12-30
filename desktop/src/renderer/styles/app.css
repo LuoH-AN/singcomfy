@@ -1400,10 +1400,12 @@ dialog.sc-dialog::backdrop { background: rgba(6, 4, 12, 0.72); }
   border-radius: var(--radius-sm);
   color: var(--text);
 }
-.studio-looks button:nth-child(2) { background: #563d25; }
-.studio-looks button:nth-child(3) { background: #493c55; }
-.studio-looks button:nth-child(4) { background: #542265; }
-.studio-looks button:nth-child(5) { background: #252525; }
+.studio-looks button:nth-child(2) { background: #363f4c; }
+.studio-looks button:nth-child(3) { background: #563d25; }
+.studio-looks button:nth-child(4) { background: #3e4866; }
+.studio-looks button:nth-child(5) { background: #493c55; }
+.studio-looks button:nth-child(6) { background: #542265; }
+.studio-looks button:nth-child(7) { background: #252525; }
 .studio-looks button[aria-pressed="true"] { border-color: var(--pink); }
 
 .rec-field {
@@ -2540,14 +2542,17 @@ dialog.sc-dialog::backdrop { background: rgba(6, 4, 12, 0.72); }
 
 .studio-looks.compact {
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 5px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
 }
 
 .studio-looks.compact button {
   padding: 3px;
   gap: 2px;
-  font-size: 0.66rem;
+  font-size: 0.62rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .studio-looks.compact canvas {

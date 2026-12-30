@@ -26,19 +26,22 @@ internal fun CameraStudioControls(fx: CameraSettings, change: (CameraSettings) -
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         CameraLook.entries.forEach { look ->
-            FilterChip(fx.look == look, { change(fx.copy(look = look)) }, { Text(look.name) })
+            FilterChip(fx.look == look, { change(fx.copy(look = look)) }, { Text(look.label) })
         }
     }
     if (fx.look != CameraLook.Original) amount("Filter strength", fx.strength) { fx.copy(strength = it) }
     amount("Beautify", fx.beauty) { fx.copy(beauty = it) }
-    if (fx.beauty > 0) {
+    if (fx.beauty > 0f) {
         TextButton(onClick = { fine = !fine }) { Text(if (fine) "Hide fine tuning" else "Fine-tune Beautify") }
         if (fine) {
             amount("Skin smoothing", fx.smooth) { fx.copy(smooth = it) }
             amount("Skin tone", fx.tone) { fx.copy(tone = it) }
-            amount("Face lighting", fx.lighting) { fx.copy(lighting = it) }
-            amount("Eye detail", fx.eyes) { fx.copy(eyes = it) }
+            amount("Face relight & under-eye", fx.lighting) { fx.copy(lighting = it) }
+            amount("Eye clarity & catchlight", fx.eyes) { fx.copy(eyes = it) }
             amount("Soft glow", fx.glow) { fx.copy(glow = it) }
+            amount("Natural lip tint", fx.lipTint) { fx.copy(lipTint = it) }
+            amount("Teeth brighten", fx.teeth) { fx.copy(teeth = it) }
+            amount("Subtle face contour", fx.slim) { fx.copy(slim = it) }
         }
     }
     amount("Fill light", fx.light) { fx.copy(light = it) }
@@ -52,7 +55,7 @@ internal fun CameraStudioControls(fx: CameraSettings, change: (CameraSettings) -
         OutlinedButton(onClick = { pick.launch(arrayOf("image/*", "video/*")) }) {
             Text(if (fx.media == null) "Choose image or video" else "Change background")
         }
-        if (fx.media == null) Text("Using blur until you choose a background.")
+        if (fx.media == null) Text("Using portrait bokeh until you choose a background.")
     }
     Text("Camera effects are included in Split and Selfie recordings.", style = MaterialTheme.typography.bodySmall)
     TextButton(onClick = { change(CameraSettings()) }) { Text("Reset camera effects") }
