@@ -5,7 +5,6 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.audio.BaseAudioProcessor
 import androidx.media3.common.util.UnstableApi
 import com.singcomfy.app.dsp.DspChain
-import com.singcomfy.app.dsp.FxParams
 import com.singcomfy.app.dsp.FxState
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
@@ -19,7 +18,6 @@ import java.nio.ByteOrder
 class FxAudioProcessor : BaseAudioProcessor() {
     private val chain = DspChain()
     private var floats = FloatArray(0)
-    private val bypassParams = FxParams()
     private var inChannels = 0
     private var outChannels = 0
     private var sampleRate = 48000
@@ -54,9 +52,7 @@ class FxAudioProcessor : BaseAudioProcessor() {
         downmixToFloat(inputBuffer, startPos, frames)
         inputBuffer.position(startPos + frames * frameBytes)
 
-        // While Live FX is running it captures our own output too, so don't double-process.
-        val params = if (FxState.liveRunning.value) bypassParams else FxState.current
-        chain.process(floats, frames, params)
+        chain.process(floats, frames, FxState.current)
 
         val out = replaceOutputBuffer(outSamples * 2)
         for (i in 0 until outSamples) {
