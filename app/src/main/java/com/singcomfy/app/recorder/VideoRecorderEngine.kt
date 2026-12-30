@@ -274,6 +274,9 @@ class VideoRecorderEngine(private val context: Context) {
     @Volatile var onMonitorAutoDisabled: (() -> Unit)? = null
     @Volatile private var headphoneRouteConnected: Boolean = false
     val visualizerBins = FloatArray(28)
+    val visualizerPeaks = FloatArray(28)
+    @Volatile var bassEnergy: Float = 0f
+        private set
 
     private var vocalOut: BufferedOutputStream? = null
     private var backingOut: BufferedOutputStream? = null
@@ -281,6 +284,7 @@ class VideoRecorderEngine(private val context: Context) {
     private var backingFile: File? = null
     private var splitVideoFile: File? = null
     private var cameraVideoFile: File? = null
+    private var karaokeVideoFile: File? = null
     private val backingLock = Any()
 
     @Volatile private var startNs: Long = 0L
@@ -295,6 +299,11 @@ class VideoRecorderEngine(private val context: Context) {
     @Volatile private var activeSongTitle = ""
     @Volatile private var activeShowWatermark = true
     @Volatile private var activePreferCameraLayout = false
+    @Volatile private var activeInitialLayout: RecorderLayout? = null
+    @Volatile private var activeVisualizerStyle = VisualizerStyle.BARS
+    @Volatile private var activePalette = VisualizerPalette.NEON
+    @Volatile private var activePipCorner = PipCorner.BOTTOM_RIGHT
+    @Volatile private var activeAspect = ExportAspect.PORTRAIT_9_16
     @Volatile private var activeStyle = VocalStyle.Natural
     @Volatile private var activeCheckedGain: Float? = null
 
@@ -332,6 +341,9 @@ class VideoRecorderEngine(private val context: Context) {
             val monBuf = ShortArray(readBuf.size * 2)
             val monOut = FloatArray(2)
             val monProc = AudioStemMixer.StudioMixProcessor(MIC_SAMPLE_RATE)
+            val fftAnalyzer = SpectrumAnalyzer(MIC_SAMPLE_RATE, 1024, 28)
+            val fftRing = FloatArray(2048)
+            var fftWritePos = 0
             var monTrack: AudioTrack? = null
             fun releaseMonitor() {
                 runCatching { monTrack?.stop() }
@@ -383,27 +395,21 @@ class VideoRecorderEngine(private val context: Context) {
 
                     var sumSq = 0.0
                     var blockPeak = 0f
-                    val binSpan = max(1, count / visualizerBins.size)
                     for (i in 0 until count) {
                         val v = readBuf[i] / 32768f
                         val av = abs(v)
                         if (av > blockPeak) blockPeak = av
                         sumSq += v * v
+                        fftRing[fftWritePos] = v
+                        fftWritePos = (fftWritePos + 1) % fftRing.size
                     }
                     val rms = sqrt(sumSq / count).toFloat()
                     micLevel = (rms * 3.4f).coerceIn(0f, 1f)
                     micPeakLevel = blockPeak
-                    for (b in visualizerBins.indices) {
-                        var peak = 0f
-                        val start = b * binSpan
-                        val end = min(count, start + binSpan)
-                        for (i in start until end) {
-                            val a = abs(readBuf[i] / 32768f)
-                            if (a > peak) peak = a
-                        }
-                        val target = (peak * 2.4f).coerceIn(0f, 1f)
-                        visualizerBins[b] = visualizerBins[b] * 0.68f + target * 0.32f
-                    }
+                    fftAnalyzer.analyzeRing(fftRing, fftWritePos, count.toFloat() / MIC_SAMPLE_RATE)
+                    System.arraycopy(fftAnalyzer.bins, 0, visualizerBins, 0, visualizerBins.size)
+                    System.arraycopy(fftAnalyzer.peaks, 0, visualizerPeaks, 0, visualizerPeaks.size)
+                    bassEnergy = fftAnalyzer.bass
 
                     // Optional low-latency headphone voice monitoring (never allowed on speaker route)
                     if (monitorEnabled && !headphoneRouteConnected) {
@@ -483,6 +489,10 @@ class VideoRecorderEngine(private val context: Context) {
                 releaseMonitor()
                 runCatching { recorder.stop() }
                 runCatching { recorder.release() }
+                fftAnalyzer.reset()
+                visualizerBins.fill(0f)
+                visualizerPeaks.fill(0f)
+                bassEnergy = 0f
                 micLevel = 0f
                 micPeakLevel = 0f
             }
@@ -567,6 +577,11 @@ class VideoRecorderEngine(private val context: Context) {
         style: VocalStyle = VocalStyle.Natural,
         checkedGain: Float? = null,
         preferCameraLayout: Boolean = false,
+        initialLayout: RecorderLayout? = null,
+        initialVisualizerStyle: VisualizerStyle = VisualizerStyle.BARS,
+        initialPalette: VisualizerPalette = VisualizerPalette.NEON,
+        initialPipCorner: PipCorner = PipCorner.BOTTOM_RIGHT,
+        initialAspect: ExportAspect = ExportAspect.PORTRAIT_9_16,
         snapshotProvider: () -> FrameSnapshot,
     ) {
         if (recording.get()) return
@@ -579,10 +594,16 @@ class VideoRecorderEngine(private val context: Context) {
         backingFile = bakFile
         splitVideoFile = null
         cameraVideoFile = null
+        karaokeVideoFile = null
         activeListeningMode = listeningMode
         activeSongTitle = songTitle
         activeShowWatermark = showWatermark
         activePreferCameraLayout = preferCameraLayout
+        activeInitialLayout = initialLayout
+        activeVisualizerStyle = initialVisualizerStyle
+        activePalette = initialPalette
+        activePipCorner = initialPipCorner
+        activeAspect = initialAspect
         activeStyle = style
         activeCheckedGain = checkedGain
         writtenVocalFrames = 0L
@@ -612,11 +633,20 @@ class VideoRecorderEngine(private val context: Context) {
                 .getOrNull()
         } else null
 
+        // Lightweight karaoke video stream for post-record Floating Card / Corner PiP / aspect re-compose
+        val karaokeSession: SurfaceEncoderSession? = if (cameraEnabled) {
+            val f = File(dir, "karaoke_$stamp.mp4")
+            runCatching { SurfaceEncoderSession(f, 640, 360, 1_200_000) }
+                .onSuccess { karaokeVideoFile = f }
+                .getOrNull()
+        } else null
+
         startWallMs = System.currentTimeMillis()
         startNs = System.nanoTime()
         recording.set(true)
 
-        if (splitSession != null || cameraSession != null) {
+        if (splitSession != null || cameraSession != null || karaokeSession != null) {
+            var sawKaraokeFrame = false
             videoThread = Thread({
                 try {
                     val frameIntervalMs = 1000L / FPS
@@ -625,6 +655,12 @@ class VideoRecorderEngine(private val context: Context) {
                         val snap = snapshotProvider()
                         splitSession?.drawAndSubmit { canvas -> drawSplitFrame(canvas, snap) }
                         cameraSession?.drawAndSubmit { canvas -> drawCameraFrame(canvas, snap) }
+                        if (karaokeSession != null && snap.karaokeBitmap != null && !snap.karaokeBitmap.isRecycled) {
+                            sawKaraokeFrame = true
+                            karaokeSession.drawAndSubmit { canvas ->
+                                RecordingStyles.drawContainWithBackdrop(canvas, snap.karaokeBitmap, 0f, 0f, canvas.width.toFloat(), canvas.height.toFloat())
+                            }
+                        }
                         val elapsed = System.currentTimeMillis() - frameStart
                         val sleepMs = frameIntervalMs - elapsed
                         if (sleepMs > 2L) Thread.sleep(sleepMs)
@@ -632,6 +668,11 @@ class VideoRecorderEngine(private val context: Context) {
                 } finally {
                     splitSession?.finish()
                     cameraSession?.finish()
+                    karaokeSession?.finish()
+                    if (!sawKaraokeFrame) {
+                        runCatching { karaokeVideoFile?.delete() }
+                        karaokeVideoFile = null
+                    }
                 }
             }, "SingComfyDualVideoEncode").apply { start() }
         }
@@ -650,10 +691,12 @@ class VideoRecorderEngine(private val context: Context) {
         }
         runCatching { splitVideoFile?.delete() }
         runCatching { cameraVideoFile?.delete() }
+        runCatching { karaokeVideoFile?.delete() }
         runCatching { vocalFile?.delete() }
         runCatching { backingFile?.delete() }
         splitVideoFile = null
         cameraVideoFile = null
+        karaokeVideoFile = null
         vocalFile = null
         backingFile = null
     }
@@ -674,6 +717,7 @@ class VideoRecorderEngine(private val context: Context) {
 
         val split = splitVideoFile?.takeIf { it.exists() && it.length() > 0L }
         val cam = cameraVideoFile?.takeIf { it.exists() && it.length() > 0L }
+        val kar = karaokeVideoFile?.takeIf { it.exists() && it.length() > 0L }
         val voc = vocalFile?.takeIf { hasVocalSignal && it.length() > 0L }
         val bak = backingFile?.takeIf { hasBackingSignal && it.length() > 0L }
         if (voc == null) vocalFile?.delete()
@@ -686,6 +730,7 @@ class VideoRecorderEngine(private val context: Context) {
             checkedGain = activeCheckedGain,
             splitVideoFile = split,
             cameraVideoFile = cam,
+            karaokeVideoFile = kar,
             vocalPcmFile = voc,
             vocalSampleRate = MIC_SAMPLE_RATE,
             backingPcmFile = bak,
@@ -696,6 +741,11 @@ class VideoRecorderEngine(private val context: Context) {
             songTitle = activeSongTitle,
             showWatermark = activeShowWatermark,
             preferCameraLayout = activePreferCameraLayout,
+            initialLayout = activeInitialLayout,
+            initialVisualizerStyle = activeVisualizerStyle,
+            initialPalette = activePalette,
+            initialPipCorner = activePipCorner,
+            initialAspect = activeAspect,
         )
     }
 

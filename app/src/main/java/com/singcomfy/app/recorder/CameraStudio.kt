@@ -309,10 +309,14 @@ internal class CameraStudio(private val context: Context) : Closeable {
         return dest
     }
 
-    fun render(frame: Bitmap, fx: CameraSettings): Bitmap {
+    fun render(
+        frame: Bitmap,
+        fx: CameraSettings,
+        depthLayer: CameraGlRenderer.DepthLayerSpec? = null,
+    ): Bitmap {
         inferenceError.get()?.let { throw it }
         val now = SystemClock.uptimeMillis()
-        val needScene = fx.scene != CameraScene.None
+        val needScene = fx.scene != CameraScene.None || depthLayer != null
         val needFace = fx.beauty > 0f
 
         if (needFace || needScene) {
@@ -332,6 +336,7 @@ internal class CameraStudio(private val context: Context) : Closeable {
                 landmarks = if (needFace) latestLandmarks.get() else null,
                 segMask = if (needScene) latestSegMask.get() else null,
                 backdrop = bg,
+                depthLayer = depthLayer,
             )
             if (rendered != null) return rendered
         }

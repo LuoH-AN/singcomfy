@@ -8,6 +8,23 @@ import { getLut3D, LUT_SIZE, type CameraLook } from './cameraLut'
 import { BEAUTY_FRAG, BOKEH_FRAG, COMPOSITE_FRAG, MATTE_FRAG, QUAD_VERT } from './cameraShaders'
 import type { VisionResult } from './cameraWorker'
 
+export interface DepthLayerSpec {
+  title: string
+  primaryHex: string
+  secondaryHex: string
+  accentHex: string
+  energy: number
+  timeSec: number
+  mirrorX?: boolean
+}
+
+function hexToRgb01(hex: string): [number, number, number] {
+  const clean = hex.replace('#', '')
+  const val = parseInt(clean.length === 3 ? clean.replace(/(.)/g, '$1$1') : clean, 16)
+  if (!Number.isFinite(val)) return [1, 0.24, 0.55]
+  return [((val >> 16) & 255) / 255, ((val >> 8) & 255) / 255, (val & 255) / 255]
+}
+
 export interface GlCameraParams {
   look: CameraLook
   strength: number
@@ -129,7 +146,13 @@ export class CameraGlPipeline {
   private faceMaskTex: WebGLTexture | null = null
   private segMaskTex: WebGLTexture | null = null
   private backdropTex: WebGLTexture | null = null
+  private depthLayerTex: WebGLTexture | null = null
   private lutTextures = new Map<CameraLook, WebGLTexture>()
+
+  private readonly depthCanvas: HTMLCanvasElement
+  private readonly depthCtx: CanvasRenderingContext2D
+  private lastDepthKey = ''
+  private hasDepthTex = false
 
   private beautyFbo: FboTarget | null = null
   private matteFbo: FboTarget | null = null
@@ -170,6 +193,11 @@ export class CameraGlPipeline {
     this.maskTmpCtx = this.maskTmpCanvas.getContext('2d', { willReadFrequently: true })!
     this.maskBytes = new Uint8Array(this.maskSize * this.maskSize * 4)
 
+    this.depthCanvas = document.createElement('canvas')
+    this.depthCanvas.width = 768
+    this.depthCanvas.height = 512
+    this.depthCtx = this.depthCanvas.getContext('2d')!
+
     this.initGl()
   }
 
@@ -202,6 +230,7 @@ export class CameraGlPipeline {
       this.faceMaskTex = createTex2D(gl, gl.LINEAR)
       this.segMaskTex = createTex2D(gl, gl.LINEAR)
       this.backdropTex = createTex2D(gl, gl.LINEAR)
+      this.depthLayerTex = createTex2D(gl, gl.LINEAR)
 
       this.lutTextures.clear()
       this.beautyFbo = null
@@ -211,6 +240,8 @@ export class CameraGlPipeline {
       this.lastMaskRef = undefined
       this.hasFaceMask = false
       this.hasSegMask = false
+      this.hasDepthTex = false
+      this.lastDepthKey = ''
       this.width = 0
       this.height = 0
     } catch (err) {
@@ -422,12 +453,94 @@ export class CameraGlPipeline {
     this.hasSegMask = true
   }
 
+  private updateDepthLayer(spec: DepthLayerSpec | null | undefined, w: number, h: number): void {
+    const gl = this.gl
+    if (!gl || !this.depthLayerTex || !spec) {
+      this.hasDepthTex = false
+      return
+    }
+    const cleanTitle = (spec.title.trim() || 'SINGCOMFY').toUpperCase()
+    const key = `${cleanTitle}|${w}x${h}|${spec.primaryHex}|${spec.secondaryHex}|${spec.accentHex}`
+    if (key === this.lastDepthKey && this.hasDepthTex) return
+    this.lastDepthKey = key
+
+    // Size offscreen title canvas proportionally to camera frame (max 1024px wide)
+    const targetW = Math.min(1024, Math.max(512, w))
+    const targetH = Math.max(256, Math.round((targetW * h) / Math.max(1, w)))
+    if (this.depthCanvas.width !== targetW || this.depthCanvas.height !== targetH) {
+      this.depthCanvas.width = targetW
+      this.depthCanvas.height = targetH
+    }
+    const ctx = this.depthCtx
+    ctx.clearRect(0, 0, targetW, targetH)
+
+    // Wrap title nicely into up to 2 crisp uppercase display lines high behind head/shoulders
+    const maxTextW = targetW * 0.86
+    const baseSize = Math.round(Math.min(targetW * 0.145, targetH * 0.155))
+    ctx.textAlign = 'center'
+    ctx.textBaseline = 'middle'
+
+    const layoutLines = (size: number): string[] => {
+      ctx.font = `900 ${size}px system-ui, -apple-system, "Segoe UI", sans-serif`
+      if (ctx.measureText(cleanTitle).width <= maxTextW) return [cleanTitle]
+      const words = cleanTitle.split(/\s+/)
+      if (words.length <= 1) return [cleanTitle.slice(0, 14)]
+      const line1: string[] = []
+      const line2: string[] = []
+      for (const word of words) {
+        const candidate = [...line1, word].join(' ')
+        if (line1.length === 0 || (line2.length === 0 && ctx.measureText(candidate).width <= maxTextW)) {
+          line1.push(word)
+        } else {
+          line2.push(word)
+        }
+      }
+      return line2.length > 0 ? [line1.join(' '), line2.join(' ')] : [line1.join(' ')]
+    }
+
+    let fontSize = baseSize
+    let lines = layoutLines(fontSize)
+    while (fontSize > 40 && lines.some((l) => ctx.measureText(l).width > maxTextW)) {
+      fontSize -= 6
+      lines = layoutLines(fontSize)
+    }
+
+    const lineHeight = fontSize * 1.04
+    const centerY = targetH * (lines.length > 1 ? 0.22 : 0.20)
+    const grad = ctx.createLinearGradient(targetW * 0.15, centerY - lineHeight, targetW * 0.85, centerY + lineHeight)
+    grad.addColorStop(0, '#ffffff')
+    grad.addColorStop(0.5, spec.accentHex)
+    grad.addColorStop(1, spec.primaryHex)
+
+    ctx.save()
+    ctx.shadowColor = spec.primaryHex
+    ctx.shadowBlur = Math.max(16, fontSize * 0.28)
+    ctx.lineJoin = 'round'
+    ctx.lineWidth = Math.max(4, fontSize * 0.06)
+    ctx.strokeStyle = 'rgba(10, 8, 18, 0.52)'
+    ctx.fillStyle = grad
+    lines.forEach((line, idx) => {
+      const y = centerY + (idx - (lines.length - 1) * 0.5) * lineHeight
+      ctx.strokeText(line, targetW * 0.5, y)
+      ctx.fillText(line, targetW * 0.5, y)
+    })
+    ctx.restore()
+
+    gl.activeTexture(gl.TEXTURE5)
+    gl.bindTexture(gl.TEXTURE_2D, this.depthLayerTex)
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, 0)
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, 0)
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, this.depthCanvas)
+    this.hasDepthTex = true
+  }
+
   render(
     video: HTMLVideoElement,
     fx: GlCameraParams,
     segMask?: ImageData,
     facePoints?: VisionResult['face'],
     backdropMedia?: HTMLImageElement | HTMLVideoElement | null,
+    depthLayer?: DepthLayerSpec | null,
   ): HTMLCanvasElement | null {
     const gl = this.gl
     if (!gl || this.contextLost || !this.beautyProg || !this.matteProg || !this.bokehProg || !this.compositeProg) {
@@ -451,8 +564,14 @@ export class CameraGlPipeline {
     }
 
     const bgMode = fx.background === 'Blur' ? 1 : fx.background === 'Replace' ? 2 : 0
-    if (bgMode !== 0) {
+    const wantDepth = Boolean(depthLayer)
+    if (bgMode !== 0 || wantDepth) {
       this.updateSegMask(segMask)
+    }
+    if (wantDepth) {
+      this.updateDepthLayer(depthLayer, w, h)
+    } else {
+      this.hasDepthTex = false
     }
 
     gl.bindVertexArray(this.vao)
@@ -500,7 +619,7 @@ export class CameraGlPipeline {
     }
 
     // --- PASS 2: Joint-Bilateral Edge-Refined Matte ---
-    const matteReady = bgMode !== 0 && this.hasSegMask && this.matteFbo !== null
+    const matteReady = (bgMode !== 0 || wantDepth) && this.hasSegMask && this.matteFbo !== null
     if (matteReady && this.matteFbo) {
       gl.bindFramebuffer(gl.FRAMEBUFFER, this.matteFbo.fbo)
       gl.viewport(0, 0, this.matteFbo.width, this.matteFbo.height)
@@ -600,12 +719,34 @@ export class CameraGlPipeline {
     gl.bindTexture(gl.TEXTURE_3D, this.getLutTexture(fx.look))
     gl.uniform1i(gl.getUniformLocation(this.compositeProg, 'uLut'), 4)
 
+    const depthActive = wantDepth && this.hasDepthTex && this.depthLayerTex !== null
+    gl.activeTexture(gl.TEXTURE5)
+    gl.bindTexture(gl.TEXTURE_2D, this.depthLayerTex)
+    gl.uniform1i(gl.getUniformLocation(this.compositeProg, 'uDepthLayer'), 5)
+
     // Flip Y on final screen output so WebGL bottom-left origin aligns with Canvas 2D top-left origin
     gl.uniform1f(gl.getUniformLocation(this.compositeProg, 'uFlipY'), 1.0)
     gl.uniform1i(gl.getUniformLocation(this.compositeProg, 'uBgMode'), bgMode)
     gl.uniform1f(gl.getUniformLocation(this.compositeProg, 'uHasMatte'), matteReady ? 1.0 : 0.0)
     gl.uniform1f(gl.getUniformLocation(this.compositeProg, 'uHasBackdrop'), hasBackdrop ? 1.0 : 0.0)
+    gl.uniform1f(gl.getUniformLocation(this.compositeProg, 'uHasDepthLayer'), depthActive ? 1.0 : 0.0)
     gl.uniform4f(gl.getUniformLocation(this.compositeProg, 'uBackdropUvRect'), bgUvRect[0], bgUvRect[1], bgUvRect[2], bgUvRect[3])
+    // Mirror X in depth UV when camera output is drawn mirrored so title reads left-to-right
+    const mirrorDepth = depthLayer?.mirrorX ?? true
+    gl.uniform4f(
+      gl.getUniformLocation(this.compositeProg, 'uDepthUvRect'),
+      mirrorDepth ? 1.0 : 0.0,
+      0.0,
+      mirrorDepth ? -1.0 : 1.0,
+      1.0,
+    )
+    const pRgb = hexToRgb01(depthLayer?.primaryHex ?? '#ff3d8b')
+    const sRgb = hexToRgb01(depthLayer?.secondaryHex ?? '#8b5cf6')
+    gl.uniform3f(gl.getUniformLocation(this.compositeProg, 'uDepthHaloColor'), pRgb[0], pRgb[1], pRgb[2])
+    gl.uniform3f(gl.getUniformLocation(this.compositeProg, 'uDepthHaloAccent'), sRgb[0], sRgb[1], sRgb[2])
+    gl.uniform1f(gl.getUniformLocation(this.compositeProg, 'uDepthEnergy'), depthLayer?.energy ?? 0.2)
+    gl.uniform1f(gl.getUniformLocation(this.compositeProg, 'uDepthTime'), depthLayer?.timeSec ?? 0)
+    gl.uniform1f(gl.getUniformLocation(this.compositeProg, 'uAspect'), w / Math.max(1, h))
     gl.uniform1f(gl.getUniformLocation(this.compositeProg, 'uFillLight'), fx.light / 100)
     gl.uniform1f(gl.getUniformLocation(this.compositeProg, 'uLutStrength'), fx.strength / 100)
     gl.uniform1f(gl.getUniformLocation(this.compositeProg, 'uUseLut'), useLut ? 1.0 : 0.0)
@@ -624,7 +765,7 @@ export class CameraGlPipeline {
     for (const prog of [this.beautyProg, this.matteProg, this.bokehProg, this.compositeProg]) {
       if (prog) gl.deleteProgram(prog)
     }
-    for (const tex of [this.cameraTex, this.faceMaskTex, this.segMaskTex, this.backdropTex]) {
+    for (const tex of [this.cameraTex, this.faceMaskTex, this.segMaskTex, this.backdropTex, this.depthLayerTex]) {
       if (tex) gl.deleteTexture(tex)
     }
     for (const tex of this.lutTextures.values()) {

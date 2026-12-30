@@ -3,7 +3,6 @@ package com.singcomfy.app.recorder
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.ImageFormat
 import android.graphics.LinearGradient
@@ -22,13 +21,13 @@ import android.net.Uri
 import android.view.Surface
 import java.io.File
 import kotlin.math.max
-import kotlin.math.min
 
 /**
- * Exports the user's chosen output mode (Split, Selfie, or Audio Visualizer / Image / Video)
- * into a 9:16 H.264 + AAC MP4.
- * - Split & Selfie: instant zero-re-encode remux with mixed stems (~1-2s).
- * - Audio Mode: fast offline hardware H.264 render with visualizer + optional uploaded image or looping video.
+ * Exports the user's chosen output style & aspect ratio (`9:16`, `4:5`, `1:1`, `16:9`)
+ * into an H.264 + AAC MP4.
+ * - Split / Selfie / Depth Layer at default 9:16: instant zero-re-encode remux with mixed stems.
+ * - Floating Card, Corner PiP, Vinyl Card, Visualizer, or any non-9:16 aspect ratio:
+ *   hardware H.264 re-composition with 28-band log-spaced FFT spectrum & palette polish.
  */
 object OutputVideoExporter {
     internal fun titlePaint() = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -41,13 +40,12 @@ object OutputVideoExporter {
         if (!config.showTitle) return
         val title = config.songTitle.trim()
         if (title.isEmpty()) return
-        paint.textSize = w * 0.037f
+        paint.textSize = minOf(w, h) * 0.037f
         val text = if (title.length > 36) "${title.take(34)}…" else title
-        canvas.drawText(text, w * 0.5f, h * 0.84f, paint)
+        val y = if (w > h * 1.15f) h * 0.90f else h * 0.84f
+        canvas.drawText(text, w * 0.5f, y, paint)
     }
 
-    private const val WIDTH = VideoRecorderEngine.WIDTH
-    private const val HEIGHT = VideoRecorderEngine.HEIGHT
     private const val FPS = VideoRecorderEngine.FPS
     private const val BITRATE = 3_600_000
 
@@ -61,24 +59,34 @@ object OutputVideoExporter {
         outputMp4: File,
         onProgress: (Float) -> Unit = {},
     ) {
-        when (layout) {
-            RecorderLayout.SPLIT -> {
-                val src = take.splitVideoFile
-                require(src != null && src.exists()) { "Split video stream unavailable" }
+        val isDefaultAspect = audioConfig.aspect == ExportAspect.PORTRAIT_9_16
+        when {
+            layout == RecorderLayout.SPLIT && isDefaultAspect && take.hasSplitVideo -> {
+                val src = take.splitVideoFile!!
                 AudioStemMixer.exportMixedMp4(src, take, mix, outputMp4, onProgress)
                 onProgress(1f)
             }
-            RecorderLayout.CAMERA -> {
-                val src = take.cameraVideoFile
-                require(src != null && src.exists()) { "Selfie video stream unavailable" }
+            layout == RecorderLayout.CAMERA && isDefaultAspect && take.hasCameraVideo -> {
+                val src = take.cameraVideoFile!!
                 AudioStemMixer.exportMixedMp4(src, take, mix, outputMp4, onProgress)
                 onProgress(1f)
             }
-            RecorderLayout.VISUALIZER -> {
-                val tempVideo = File(context.cacheDir, "recordings/audio_viz_${System.currentTimeMillis()}.mp4")
+            layout == RecorderLayout.DEPTH_LAYER && isDefaultAspect && take.hasDepthVideo -> {
+                val src = take.depthVideoFile!!
+                AudioStemMixer.exportMixedMp4(src, take, mix, outputMp4, onProgress)
+                onProgress(1f)
+            }
+            layout == RecorderLayout.DEPTH_LAYER && isDefaultAspect && take.hasCameraVideo -> {
+                // Depth Layer recorded in camera stream (when GPU matte ran live inside RecorderOverlay)
+                val src = take.cameraVideoFile!!
+                AudioStemMixer.exportMixedMp4(src, take, mix, outputMp4, onProgress)
+                onProgress(1f)
+            }
+            else -> {
+                val tempVideo = File(context.cacheDir, "recordings/style_render_${System.currentTimeMillis()}.mp4")
                 tempVideo.parentFile?.mkdirs()
                 try {
-                    renderAudioModeVideo(context, take, mix, audioConfig, brandIcon, tempVideo) { p ->
+                    renderStyledVideo(context, take, layout, mix, audioConfig, brandIcon, tempVideo) { p ->
                         onProgress(p * 0.85f)
                     }
                     AudioStemMixer.exportMixedMp4(tempVideo, take, mix, outputMp4) { onProgress(0.85f + 0.15f * it) }
@@ -90,20 +98,26 @@ object OutputVideoExporter {
         }
     }
 
-    private fun renderAudioModeVideo(
+    private fun renderStyledVideo(
         context: Context,
         take: RecordedTake,
+        layout: RecorderLayout,
         mix: MixSettings,
         config: AudioOutputConfig,
         brandIcon: Bitmap?,
         outVideoFile: File,
         onProgress: (Float) -> Unit,
     ) {
-        val frameBins = AudioStemMixer.computeFrameVisualizerBins(take, mix, FPS)
-        val totalFrames = frameBins.size.coerceAtLeast(1)
+        val outW = config.aspect.width
+        val outH = config.aspect.height
+        val spectrum = AudioStemMixer.computeFrameSpectrum(take, mix, FPS)
+        val totalFrames = spectrum.bins.size.coerceAtLeast(1)
+        val durationSec = take.durationMs / 1000f
 
         var staticImageBmp: Bitmap? = null
-        var videoReader: LoopingVideoFrameReader? = null
+        var backdropReader: LoopingVideoFrameReader? = null
+        var cameraReader: LoopingVideoFrameReader? = null
+        var karaokeReader: LoopingVideoFrameReader? = null
 
         try {
             if (config.backdropUri != null) {
@@ -112,13 +126,29 @@ object OutputVideoExporter {
                         staticImageBmp = decodeScaledImage(context, config.backdropUri, 1280)
                     }
                     BackdropMediaType.VIDEO -> {
-                        videoReader = runCatching { LoopingVideoFrameReader(context, config.backdropUri) }.getOrNull()
+                        backdropReader = runCatching { LoopingVideoFrameReader(context, config.backdropUri) }.getOrNull()
                     }
                     BackdropMediaType.NONE -> Unit
                 }
             }
 
-            val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, WIDTH, HEIGHT).apply {
+            val needCamera = layout == RecorderLayout.SPLIT ||
+                layout == RecorderLayout.FLOATING_CARD ||
+                layout == RecorderLayout.CORNER_PIP ||
+                layout == RecorderLayout.CAMERA ||
+                layout == RecorderLayout.DEPTH_LAYER
+            val needKaraoke = layout == RecorderLayout.SPLIT ||
+                layout == RecorderLayout.FLOATING_CARD ||
+                layout == RecorderLayout.CORNER_PIP
+
+            if (needCamera && take.hasCameraVideo) {
+                cameraReader = runCatching { LoopingVideoFrameReader(context, Uri.fromFile(take.cameraVideoFile!!)) }.getOrNull()
+            }
+            if (needKaraoke && take.hasKaraokeVideo) {
+                karaokeReader = runCatching { LoopingVideoFrameReader(context, Uri.fromFile(take.karaokeVideoFile!!)) }.getOrNull()
+            }
+
+            val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, outW, outH).apply {
                 setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
                 setInteger(MediaFormat.KEY_BIT_RATE, BITRATE)
                 setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
@@ -138,14 +168,19 @@ object OutputVideoExporter {
             val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
             val bmpPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
             val textPaint = titlePaint()
+            val pal = RecorderVisualizers.colorsFor(config.visualizerPalette)
             val baseGradient = LinearGradient(
-                0f, 0f, 0f, HEIGHT.toFloat(),
+                0f, 0f, 0f, outH.toFloat(),
                 intArrayOf(0xFF130D1E.toInt(), 0xFF0C0A12.toInt(), 0xFF160D24.toInt()),
                 null, Shader.TileMode.CLAMP,
             )
             val glow = RadialGradient(
-                WIDTH * 0.5f, HEIGHT * 0.46f, WIDTH * 0.52f,
-                intArrayOf(Color.argb(72, 255, 61, 139), Color.argb(36, 139, 92, 246), Color.TRANSPARENT),
+                outW * 0.5f, outH * 0.46f, max(outW, outH) * 0.52f,
+                intArrayOf(
+                    Color.argb(72, Color.red(pal.primary), Color.green(pal.primary), Color.blue(pal.primary)),
+                    Color.argb(36, Color.red(pal.secondary), Color.green(pal.secondary), Color.blue(pal.secondary)),
+                    Color.TRANSPARENT,
+                ),
                 floatArrayOf(0f, 0.55f, 1f), Shader.TileMode.CLAMP,
             )
 
@@ -187,7 +222,12 @@ object OutputVideoExporter {
                 for (frameIdx in 0 until totalFrames) {
                     val timeSec = frameIdx.toFloat() / FPS
                     val timeUs = (frameIdx * 1_000_000L) / FPS
-                    val backdropBmp = videoReader?.frameAtUs(timeUs) ?: staticImageBmp
+                    val bins = spectrum.bins[frameIdx]
+                    val peaks = spectrum.peaks[frameIdx]
+                    val bass = spectrum.bass[frameIdx]
+                    val backdropBmp = backdropReader?.frameAtUs(timeUs) ?: staticImageBmp
+                    val camBmp = cameraReader?.frameAtUs(timeUs)
+                    val karBmp = karaokeReader?.frameAtUs(timeUs)
 
                     val canvas = runCatching { inputSurface.lockHardwareCanvas() }
                         .getOrElse { inputSurface.lockCanvas(null) }
@@ -195,24 +235,60 @@ object OutputVideoExporter {
                         val w = canvas.width.toFloat()
                         val h = canvas.height.toFloat()
 
-                        bgPaint.alpha = 255
-                        bgPaint.shader = baseGradient
-                        canvas.drawRect(0f, 0f, w, h, bgPaint)
-                        bgPaint.shader = null
+                        when (layout) {
+                            RecorderLayout.SPLIT -> {
+                                RecordingStyles.drawSplit(canvas, w, h, karBmp, camBmp, false, config.visualizerPalette)
+                            }
+                            RecorderLayout.FLOATING_CARD -> {
+                                RecordingStyles.drawFloatingCard(
+                                    canvas, w, h, camBmp, false, karBmp, bins,
+                                    config.songTitle.ifBlank { take.songTitle },
+                                    config.showTitle, config.showWatermark, config.visualizerPalette,
+                                )
+                            }
+                            RecorderLayout.CORNER_PIP -> {
+                                RecordingStyles.drawCornerPip(
+                                    canvas, w, h, karBmp, camBmp, false, config.pipCorner,
+                                    bins, bass, timeSec, config.songTitle.ifBlank { take.songTitle },
+                                    config.showWatermark, config.visualizerPalette,
+                                )
+                            }
+                            RecorderLayout.CAMERA, RecorderLayout.DEPTH_LAYER -> {
+                                canvas.drawColor(0xFF0C0A12.toInt())
+                                if (camBmp != null && !camBmp.isRecycled) {
+                                    VideoRecorderEngine.drawCover(canvas, camBmp, 0f, 0f, w, h, false, bmpPaint)
+                                }
+                            }
+                            RecorderLayout.VINYL_CARD -> {
+                                RecordingStyles.drawVinylCard(
+                                    canvas, w, h, backdropBmp, bins, bass, timeSec,
+                                    durationSec, config.songTitle.ifBlank { take.songTitle },
+                                    config.visualizerPalette,
+                                )
+                            }
+                            RecorderLayout.VISUALIZER -> {
+                                bgPaint.alpha = 255
+                                bgPaint.shader = baseGradient
+                                canvas.drawRect(0f, 0f, w, h, bgPaint)
+                                bgPaint.shader = null
 
-                        if (backdropBmp != null && !backdropBmp.isRecycled) {
-                            VideoRecorderEngine.drawCover(canvas, backdropBmp, 0f, 0f, w, h, false, bmpPaint)
-                            bgPaint.color = Color.argb(104, 10, 8, 16)
-                            canvas.drawRect(0f, 0f, w, h, bgPaint)
-                        } else {
-                            bgPaint.shader = glow
-                            canvas.drawRect(0f, 0f, w, h, bgPaint)
-                            bgPaint.shader = null
+                                if (backdropBmp != null && !backdropBmp.isRecycled) {
+                                    VideoRecorderEngine.drawCover(canvas, backdropBmp, 0f, 0f, w, h, false, bmpPaint)
+                                    bgPaint.color = Color.argb(112, 10, 8, 16)
+                                    canvas.drawRect(0f, 0f, w, h, bgPaint)
+                                } else {
+                                    bgPaint.shader = glow
+                                    canvas.drawRect(0f, 0f, w, h, bgPaint)
+                                    bgPaint.shader = null
+                                }
+
+                                RecorderVisualizers.draw(
+                                    canvas, config.visualizerStyle, bins, w, h, timeSec,
+                                    config.visualizerPalette, peaks, bass,
+                                )
+                                drawTitle(canvas, config, w, h, textPaint)
+                            }
                         }
-
-                        RecorderVisualizers.draw(canvas, config.visualizerStyle, frameBins[frameIdx], w, h, timeSec)
-
-                        drawTitle(canvas, config, w, h, textPaint)
 
                         if (config.showWatermark) {
                             VideoRecorderEngine.drawWatermark(canvas, w, brandIcon)
@@ -239,7 +315,9 @@ object OutputVideoExporter {
             }
         } finally {
             runCatching { staticImageBmp?.recycle() }
-            runCatching { videoReader?.release() }
+            runCatching { backdropReader?.release() }
+            runCatching { cameraReader?.release() }
+            runCatching { karaokeReader?.release() }
         }
     }
 
@@ -256,9 +334,7 @@ object OutputVideoExporter {
     }
 
     /**
-     * Decodes a user-uploaded video sequentially and loops seamlessly to match the song duration.
-     * Uses MediaCodec YUV_420_888 output images converted into a reusable downscaled ARGB Bitmap
-     * so it works reliably on all Android devices without custom EGL shaders.
+     * Decodes a user-uploaded video (or recorded auxiliary clip) sequentially and loops seamlessly.
      */
     private class LoopingVideoFrameReader(context: Context, uri: Uri) {
         private val extractor = MediaExtractor()
@@ -331,7 +407,6 @@ object OutputVideoExporter {
                 if (outIdx >= 0) {
                     if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
                         decoder.releaseOutputBuffer(outIdx, false)
-                        // Loop seamlessly back to start of uploaded video
                         loopOffsetUs += max(currentPtsUs.coerceAtLeast(33_333L), videoDurationUs)
                         currentPtsUs = -1L
                         inputEos = false
@@ -359,8 +434,7 @@ object OutputVideoExporter {
             val srcH = image.height
             if (srcW <= 0 || srcH <= 0) return
 
-            // Downscale large 1080p/4K uploads to ~480p for fast crisp background blitting
-            val step = max(1, max(srcW, srcH) / 540)
+            val step = max(1, max(srcW, srcH) / 720)
             val dstW = max(1, srcW / step)
             val dstH = max(1, srcH / step)
 

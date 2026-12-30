@@ -446,6 +446,9 @@ object AudioStemMixer {
         } ?: 0L) * 1000 / OUT_SAMPLE_RATE
         @Volatile var onComplete: (() -> Unit)? = null
         val visualizerBins = FloatArray(28)
+        val visualizerPeaks = FloatArray(28)
+        @Volatile var bassEnergy: Float = 0f
+            private set
 
         private val generation = AtomicInteger()
         private var thread: Thread? = null
@@ -486,6 +489,9 @@ object AudioStemMixer {
                 val mixOut = FloatArray(2)
                 val chunkFrames = 1024
                 val outBuf = ShortArray(chunkFrames * 2)
+                val fftAnalyzer = SpectrumAnalyzer(OUT_SAMPLE_RATE, 1024, 28)
+                val fftRing = FloatArray(2048)
+                var fftWritePos = 0
                 var frame = startFrame
                 var completedNaturally = false
                 try {
@@ -525,18 +531,16 @@ object AudioStemMixer {
                             outBuf[i * 2] = (mixOut[0] * 32767f).toInt().coerceIn(-32768, 32767).toShort()
                             outBuf[i * 2 + 1] = (mixOut[1] * 32767f).toInt().coerceIn(-32768, 32767).toShort()
                         }
-                        // Update live visualizer bins from mixed chunk
-                        val binSpan = max(1, n / visualizerBins.size)
-                        if (!calibration) for (b in visualizerBins.indices) {
-                            var peak = 0f
-                            val start = b * binSpan
-                            val end = min(n, start + binSpan)
-                            for (i in start until end) {
-                                val a = abs(outBuf[i * 2] / 32768f)
-                                if (a > peak) peak = a
+                        // Update live 28-band log-spaced FFT visualizer bins + peak-hold caps from mixed chunk
+                        if (!calibration) {
+                            for (i in 0 until n) {
+                                fftRing[fftWritePos] = (outBuf[i * 2] + outBuf[i * 2 + 1]) / 65536f
+                                fftWritePos = (fftWritePos + 1) % fftRing.size
                             }
-                            val target = (peak * 1.9f).coerceIn(0f, 1f)
-                            visualizerBins[b] = visualizerBins[b] * 0.65f + target * 0.35f
+                            fftAnalyzer.analyzeRing(fftRing, fftWritePos, n.toFloat() / OUT_SAMPLE_RATE)
+                            System.arraycopy(fftAnalyzer.bins, 0, visualizerBins, 0, visualizerBins.size)
+                            System.arraycopy(fftAnalyzer.peaks, 0, visualizerPeaks, 0, visualizerPeaks.size)
+                            bassEnergy = fftAnalyzer.bass
                         }
                         val written = track.write(outBuf, 0, n * 2)
                         if (written <= 0) break
@@ -547,7 +551,12 @@ object AudioStemMixer {
                     runCatching { track.release() }
                     vocal?.close()
                     backing?.close()
-                    for (b in visualizerBins.indices) visualizerBins[b] = 0f
+                    fftAnalyzer.reset()
+                    for (b in visualizerBins.indices) {
+                        visualizerBins[b] = 0f
+                        visualizerPeaks[b] = 0f
+                    }
+                    bassEnergy = 0f
                     if (completedNaturally) finished?.invoke()
                 }
             }, "SingComfyPreviewMix").apply { start() }
@@ -562,12 +571,18 @@ object AudioStemMixer {
         }
     }
 
-    /** Precomputes per-video-frame 28-bin envelopes from mixed stems for Audio Mode video export. */
-    fun computeFrameVisualizerBins(
+    data class FrameSpectrum(
+        val bins: Array<FloatArray>,
+        val peaks: Array<FloatArray>,
+        val bass: FloatArray,
+    )
+
+    /** Precomputes per-video-frame 28-band log-spaced FFT spectrum, peak-hold caps, and bass energy. */
+    fun computeFrameSpectrum(
         take: RecordedTake,
         settings: MixSettings,
         fps: Int,
-    ): Array<FloatArray> {
+    ): FrameSpectrum {
         val vocal = openPcmStream(take.vocalPcmFile, 1, take.vocalSampleRate)
         val backing = openPcmStream(take.backingPcmFile, take.backingChannels.coerceIn(1, 2), take.backingSampleRate)
         val totalFrames = ((take.durationMs / 1000.0) * OUT_SAMPLE_RATE).toInt().coerceAtLeast(OUT_SAMPLE_RATE / 4)
@@ -575,37 +590,49 @@ object AudioStemMixer {
         val audioFrames = settings.audioOffsetMs * OUT_SAMPLE_RATE / 1000
         val videoFrames = ((take.durationMs * fps) / 1000L).toInt().coerceAtLeast(1)
         val samplesPerVideoFrame = max(1, OUT_SAMPLE_RATE / fps)
-        val result = Array(videoFrames) { FloatArray(28) }
-        val smooth = FloatArray(28)
+        val fftSize = 1024
+        val analyzer = SpectrumAnalyzer(OUT_SAMPLE_RATE, fftSize, 28)
+        val window = FloatArray(fftSize)
+        val binsOut = Array(videoFrames) { FloatArray(28) }
+        val peaksOut = Array(videoFrames) { FloatArray(28) }
+        val bassOut = FloatArray(videoFrames)
+        val dtSec = 1f / fps
 
         try {
             for (vf in 0 until videoFrames) {
-                val baseSample = vf * samplesPerVideoFrame
-                val binSpan = max(1, samplesPerVideoFrame / 28)
-                for (b in 0 until 28) {
-                    var peak = 0f
-                    val s0 = baseSample + b * binSpan
-                    val s1 = min(totalFrames, s0 + binSpan)
-                    var s = s0
-                    while (s < s1) {
+                val centerSample = vf * samplesPerVideoFrame + samplesPerVideoFrame / 2
+                val startSample = centerSample - fftSize / 2
+                for (i in 0 until fftSize) {
+                    val s = startSample + i
+                    if (s in 0 until totalFrames) {
                         val vIdx = s - audioFrames - syncFrames
                         val v = if (vocal != null && vIdx >= 0) vocal.sampleAt(vIdx, 0) * settings.vocalVolume else 0f
-                        val bk = if (backing != null) backing.sampleAt(s - audioFrames, 0) * settings.musicVolume else 0f
-                        val m = abs(v + bk)
-                        if (m > peak) peak = m
-                        s += 4
+                        val bk = if (backing != null) {
+                            (backing.sampleAt(s - audioFrames, 0) + backing.sampleAt(s - audioFrames, 1)) * 0.5f * settings.musicVolume
+                        } else 0f
+                        window[i] = v + bk
+                    } else {
+                        window[i] = 0f
                     }
-                    val target = (peak * 1.9f).coerceIn(0f, 1f)
-                    smooth[b] = smooth[b] * 0.65f + target * 0.35f
-                    result[vf][b] = smooth[b]
                 }
+                analyzer.analyze(window, 0, fftSize, dtSec)
+                System.arraycopy(analyzer.bins, 0, binsOut[vf], 0, 28)
+                System.arraycopy(analyzer.peaks, 0, peaksOut[vf], 0, 28)
+                bassOut[vf] = analyzer.bass
             }
         } finally {
             vocal?.close()
             backing?.close()
         }
-        return result
+        return FrameSpectrum(binsOut, peaksOut, bassOut)
     }
+
+    /** Backwards-compatible wrapper returning smoothed 28-band FFT bins per video frame. */
+    fun computeFrameVisualizerBins(
+        take: RecordedTake,
+        settings: MixSettings,
+        fps: Int,
+    ): Array<FloatArray> = computeFrameSpectrum(take, settings, fps).bins
 
     /** Offline mixes stems into AAC (streaming from disk) and remuxes with the pre-encoded H.264 video into outputMp4. */
     fun exportMixedMp4(videoFile: File, take: RecordedTake, settings: MixSettings, outputMp4: File, onProgress: (Float) -> Unit) {

@@ -91,7 +91,12 @@ internal class CameraGlRenderer : Closeable {
     private var faceMaskTex = 0
     private var segMaskTex = 0
     private var backdropTex = 0
+    private var depthLayerTex = 0
     private val lutTextures = EnumMap<CameraLook, Int>(CameraLook::class.java)
+
+    private var depthBmp: Bitmap? = null
+    private var lastDepthKey: String = ""
+    private var hasDepthTex = false
 
     // Persistent FBOs
     private var beautyFbo: FboTarget? = null
@@ -189,6 +194,7 @@ internal class CameraGlRenderer : Closeable {
         faceMaskTex = createTex2D()
         segMaskTex = createTex2D()
         backdropTex = createTex2D()
+        depthLayerTex = createTex2D()
         return true
     }
 
@@ -451,17 +457,99 @@ internal class CameraGlRenderer : Closeable {
         val generation: Long,
     )
 
+    internal data class DepthLayerSpec(
+        val title: String,
+        val palette: VisualizerPalette,
+        val energy: Float,
+        val timeSec: Float,
+    )
+
+    private fun updateDepthLayer(spec: DepthLayerSpec?, w: Int, h: Int) {
+        if (spec == null || depthLayerTex == 0) {
+            hasDepthTex = false
+            return
+        }
+        val cleanTitle = spec.title.trim().ifEmpty { "SINGCOMFY" }.uppercase()
+        val key = "$cleanTitle|${w}x$h|${spec.palette.name}"
+        if (key == lastDepthKey && hasDepthTex) return
+        lastDepthKey = key
+
+        val targetW = min(1024, max(512, w))
+        val targetH = max(256, (targetW * h) / max(1, w))
+        val bmp = depthBmp?.takeIf { !it.isRecycled && it.width == targetW && it.height == targetH }
+            ?: Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888).also {
+                depthBmp = it
+            }
+        bmp.eraseColor(Color.TRANSPARENT)
+        val c = Canvas(bmp)
+        val pal = RecorderVisualizers.colorsFor(spec.palette)
+        val maxTextW = targetW * 0.86f
+        var fontSize = min(targetW * 0.145f, targetH * 0.155f)
+        val tp = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            typeface = android.graphics.Typeface.create(android.graphics.Typeface.DEFAULT, android.graphics.Typeface.BOLD)
+            style = Paint.Style.FILL
+        }
+
+        fun layoutLines(sz: Float): List<String> {
+            tp.textSize = sz
+            if (tp.measureText(cleanTitle) <= maxTextW) return listOf(cleanTitle)
+            val words = cleanTitle.split(Regex("\\s+"))
+            if (words.size <= 1) return listOf(cleanTitle.take(14))
+            val l1 = mutableListOf<String>()
+            val l2 = mutableListOf<String>()
+            for (word in words) {
+                val cand = (l1 + word).joinToString(" ")
+                if (l1.isEmpty() || (l2.isEmpty() && tp.measureText(cand) <= maxTextW)) l1.add(word) else l2.add(word)
+            }
+            return if (l2.isNotEmpty()) listOf(l1.joinToString(" "), l2.joinToString(" ")) else listOf(l1.joinToString(" "))
+        }
+
+        var lines = layoutLines(fontSize)
+        while (fontSize > 38f && lines.any { tp.measureText(it) > maxTextW }) {
+            fontSize -= 6f
+            lines = layoutLines(fontSize)
+        }
+        tp.textSize = fontSize
+        val lineH = fontSize * 1.04f
+        val centerY = targetH * if (lines.size > 1) 0.22f else 0.20f
+        val fm = tp.fontMetrics
+        val baselineOff = -(fm.ascent + fm.descent) * 0.5f
+
+        val strokeP = Paint(tp).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = max(4f, fontSize * 0.06f)
+            strokeJoin = Paint.Join.ROUND
+            color = Color.argb(132, 10, 8, 18)
+        }
+        tp.shader = android.graphics.LinearGradient(
+            targetW * 0.15f, centerY - lineH, targetW * 0.85f, centerY + lineH,
+            intArrayOf(Color.WHITE, pal.accent, pal.primary), null, android.graphics.Shader.TileMode.CLAMP,
+        )
+        lines.forEachIndexed { idx, line ->
+            val y = centerY + (idx - (lines.size - 1) * 0.5f) * lineH + baselineOff
+            c.drawText(line, targetW * 0.5f, y, strokeP)
+            c.drawText(line, targetW * 0.5f, y, tp)
+        }
+
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE5)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, depthLayerTex)
+        GLUtils.texImage2D(GLES30.GL_TEXTURE_2D, 0, bmp, 0)
+        hasDepthTex = true
+    }
+
     fun render(
         frame: Bitmap,
         fx: CameraSettings,
         landmarks: List<NormalizedLandmark>?,
         segMask: SegMaskFrame?,
         backdrop: Bitmap?,
+        depthLayer: DepthLayerSpec? = null,
     ): Bitmap? {
         if (!available || closed.get()) return null
         return runCatching {
             glExecutor.submit<Bitmap?> {
-                renderOnThread(frame, fx, landmarks, segMask, backdrop)
+                renderOnThread(frame, fx, landmarks, segMask, backdrop, depthLayer)
             }.get()
         }.getOrElse {
             Log.e(TAG, "GL render failed", it)
@@ -475,6 +563,7 @@ internal class CameraGlRenderer : Closeable {
         landmarks: List<NormalizedLandmark>?,
         segMask: SegMaskFrame?,
         backdrop: Bitmap?,
+        depthLayer: DepthLayerSpec?,
     ): Bitmap? {
         if (closed.get() || eglContext == EGL14.EGL_NO_CONTEXT) return null
         val w = frame.width
@@ -498,7 +587,8 @@ internal class CameraGlRenderer : Closeable {
             CameraScene.Blur -> 1
             CameraScene.Replace -> 2
         }
-        if (bgMode != 0 && segMask != null && segMask.generation != lastMaskGen) {
+        val wantDepth = depthLayer != null
+        if ((bgMode != 0 || wantDepth) && segMask != null && segMask.generation != lastMaskGen) {
             lastMaskGen = segMask.generation
             synchronized(segMask.buffer) {
                 segMask.buffer.rewind()
@@ -509,8 +599,13 @@ internal class CameraGlRenderer : Closeable {
                 )
             }
             hasSegMask = true
-        } else if (bgMode == 0 || segMask == null) {
+        } else if ((bgMode == 0 && !wantDepth) || segMask == null) {
             if (segMask == null) hasSegMask = false
+        }
+        if (wantDepth) {
+            updateDepthLayer(depthLayer, w, h)
+        } else {
+            hasDepthTex = false
         }
 
         GLES30.glBindVertexArray(vaoId)
@@ -560,7 +655,7 @@ internal class CameraGlRenderer : Closeable {
 
         // --- PASS 2: Joint-Bilateral Edge-Refined Matte ---
         val mFbo = matteFbo
-        val matteReady = bgMode != 0 && hasSegMask && mFbo != null
+        val matteReady = (bgMode != 0 || wantDepth) && hasSegMask && mFbo != null
         if (matteReady && mFbo != null) {
             GLES30.glBindFramebuffer(GLES30.GL_FRAMEBUFFER, mFbo.fbo)
             GLES30.glViewport(0, 0, mFbo.width, mFbo.height)
@@ -655,12 +750,35 @@ internal class CameraGlRenderer : Closeable {
         GLES30.glBindTexture(GLES30.GL_TEXTURE_3D, getLutTexture(fx.look))
         GLES30.glUniform1i(GLES30.glGetUniformLocation(compositeProg, "uLut"), 4)
 
+        val depthActive = wantDepth && hasDepthTex && depthLayerTex != 0
+        GLES30.glActiveTexture(GLES30.GL_TEXTURE5)
+        GLES30.glBindTexture(GLES30.GL_TEXTURE_2D, depthLayerTex)
+        GLES30.glUniform1i(GLES30.glGetUniformLocation(compositeProg, "uDepthLayer"), 5)
+
         // uFlipY = 0.0 renders upright for FBO -> glReadPixels -> Bitmap.copyPixelsFromBuffer
         GLES30.glUniform1f(GLES30.glGetUniformLocation(compositeProg, "uFlipY"), 0f)
         GLES30.glUniform1i(GLES30.glGetUniformLocation(compositeProg, "uBgMode"), bgMode)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(compositeProg, "uHasMatte"), if (matteReady) 1f else 0f)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(compositeProg, "uHasBackdrop"), if (hasBackdrop) 1f else 0f)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(compositeProg, "uHasDepthLayer"), if (depthActive) 1f else 0f)
         GLES30.glUniform4f(GLES30.glGetUniformLocation(compositeProg, "uBackdropUvRect"), bgOx, bgOy, bgSx, bgSy)
+        GLES30.glUniform4f(GLES30.glGetUniformLocation(compositeProg, "uDepthUvRect"), 0f, 0f, 1f, 1f)
+        val depthPal = RecorderVisualizers.colorsFor(depthLayer?.palette ?: VisualizerPalette.NEON)
+        GLES30.glUniform3f(
+            GLES30.glGetUniformLocation(compositeProg, "uDepthHaloColor"),
+            Color.red(depthPal.primary) / 255f,
+            Color.green(depthPal.primary) / 255f,
+            Color.blue(depthPal.primary) / 255f,
+        )
+        GLES30.glUniform3f(
+            GLES30.glGetUniformLocation(compositeProg, "uDepthHaloAccent"),
+            Color.red(depthPal.secondary) / 255f,
+            Color.green(depthPal.secondary) / 255f,
+            Color.blue(depthPal.secondary) / 255f,
+        )
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(compositeProg, "uDepthEnergy"), depthLayer?.energy ?: 0.2f)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(compositeProg, "uDepthTime"), depthLayer?.timeSec ?: 0f)
+        GLES30.glUniform1f(GLES30.glGetUniformLocation(compositeProg, "uAspect"), w.toFloat() / max(1, h).toFloat())
         GLES30.glUniform1f(GLES30.glGetUniformLocation(compositeProg, "uFillLight"), fx.light)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(compositeProg, "uLutStrength"), fx.strength)
         GLES30.glUniform1f(GLES30.glGetUniformLocation(compositeProg, "uUseLut"), if (useLut) 1f else 0f)
@@ -693,7 +811,7 @@ internal class CameraGlRenderer : Closeable {
                 if (prog != 0) GLES30.glDeleteProgram(prog)
             }
             val texList = mutableListOf<Int>()
-            for (t in intArrayOf(cameraTex, faceMaskTex, segMaskTex, backdropTex)) {
+            for (t in intArrayOf(cameraTex, faceMaskTex, segMaskTex, backdropTex, depthLayerTex)) {
                 if (t != 0) texList.add(t)
             }
             texList.addAll(lutTextures.values)
@@ -724,6 +842,7 @@ internal class CameraGlRenderer : Closeable {
         eglSurface = EGL14.EGL_NO_SURFACE
         outBitmaps[0] = null
         outBitmaps[1] = null
+        depthBmp = null
         maskTmpBmp.recycle()
     }
 

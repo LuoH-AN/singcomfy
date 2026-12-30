@@ -325,12 +325,20 @@ uniform sampler2D uForeground;
 uniform sampler2D uMatte;
 uniform sampler2D uBokeh;
 uniform sampler2D uBackdrop;
+uniform sampler2D uDepthLayer;
 uniform sampler3D uLut;
 
-uniform int uBgMode;         // 0 = None, 1 = Blur, 2 = Replace
+uniform int uBgMode;           // 0 = None, 1 = Blur, 2 = Replace
 uniform float uHasMatte;
 uniform float uHasBackdrop;
+uniform float uHasDepthLayer;
 uniform vec4 uBackdropUvRect;
+uniform vec4 uDepthUvRect;
+uniform vec3 uDepthHaloColor;
+uniform vec3 uDepthHaloAccent;
+uniform float uDepthEnergy;
+uniform float uDepthTime;
+uniform float uAspect;
 uniform float uFillLight;
 uniform float uLutStrength;
 uniform float uUseLut;
@@ -355,15 +363,38 @@ void main() {
   vec3 fg = texture(uForeground, vUv).rgb;
   vec3 col = fg;
 
-  if (uBgMode != 0 && uHasMatte > 0.5) {
+  if (uHasMatte > 0.5 && (uBgMode != 0 || uHasDepthLayer > 0.5)) {
     float alpha = texture(uMatte, vUv).a;
-    vec3 bg;
+    vec3 bg = fg;
     if (uBgMode == 2 && uHasBackdrop > 0.5) {
       vec2 bgUv = vUv * uBackdropUvRect.zw + uBackdropUvRect.xy;
       bg = texture(uBackdrop, clamp(bgUv, vec2(0.0), vec2(1.0))).rgb;
-    } else {
+    } else if (uBgMode != 0) {
       bg = texture(uBokeh, vUv).rgb;
     }
+
+    if (uHasDepthLayer > 0.5) {
+      vec2 centered = (vUv - vec2(0.5, 0.36)) * vec2(uAspect, 1.0);
+      float dist = length(centered);
+      float pulse = 1.0 + uDepthEnergy * 0.14 + sin(uDepthTime * 2.8) * 0.025;
+      float ringR = 0.30 * pulse;
+      float ringWidth = 0.012 + uDepthEnergy * 0.014;
+      float ring = exp(-pow((dist - ringR) / ringWidth, 2.0));
+      float glow = exp(-pow((dist - ringR) / (0.09 + uDepthEnergy * 0.05), 2.0)) * (0.28 + uDepthEnergy * 0.32);
+      float aura = exp(-dist * dist * 4.5) * (0.20 + uDepthEnergy * 0.25);
+
+      float dimBand = smoothstep(0.62, 0.0, vUv.y) * 0.32;
+      bg *= (1.0 - dimBand);
+      vec3 haloCol = mix(uDepthHaloAccent, uDepthHaloColor, smoothstep(0.2, 0.8, vUv.x));
+      bg = clamp(bg + haloCol * (aura + glow) + mix(haloCol, vec3(1.0), 0.35) * ring * 0.72, 0.0, 1.0);
+
+      vec2 dlUv = vUv * uDepthUvRect.zw + uDepthUvRect.xy;
+      if (dlUv.x >= 0.0 && dlUv.x <= 1.0 && dlUv.y >= 0.0 && dlUv.y <= 1.0) {
+        vec4 dl = texture(uDepthLayer, dlUv);
+        bg = bg * (1.0 - dl.a) + dl.rgb;
+      }
+    }
+
     col = mix(bg, fg, alpha);
   }
 

@@ -2,7 +2,20 @@ export type PitchProfile = 'low' | 'clarity'
 export type AppTab = 'sing' | 'library' | 'live' | 'songbook' | 'queue' | 'support' | 'settings'
 export type DockTab = 'fx' | 'eq' | 'record' | 'mic'
 
-export type RecorderLayout = 'split' | 'camera' | 'visualizer'
+export type RecorderLayout =
+  | 'split'
+  | 'floating_card'
+  | 'corner_pip'
+  | 'camera'
+  | 'depth_layer'
+  | 'visualizer'
+  | 'vinyl_card'
+
+export type PipCorner = 'bottom-right' | 'bottom-left' | 'top-right' | 'top-left'
+
+export type ExportAspectRatio = '9:16' | '4:5' | '1:1' | '16:9'
+
+export type VisualizerPalette = 'neon' | 'cyan' | 'gold' | 'sunset' | 'mono'
 
 export interface RecorderVideoRect {
   x: number

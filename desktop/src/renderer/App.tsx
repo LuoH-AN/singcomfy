@@ -807,9 +807,10 @@ export function App(): React.ReactElement {
         <RecorderReviewModal
           take={recordedTake}
           onClose={() => {
-            if (recordedTake.previewVideoUrl) {
-              URL.revokeObjectURL(recordedTake.previewVideoUrl)
-            }
+            if (recordedTake.previewVideoUrl) URL.revokeObjectURL(recordedTake.previewVideoUrl)
+            if (recordedTake.cameraPreviewUrl) URL.revokeObjectURL(recordedTake.cameraPreviewUrl)
+            if (recordedTake.karaokePreviewUrl) URL.revokeObjectURL(recordedTake.karaokePreviewUrl)
+            if (recordedTake.backdropSnapshotUrl) URL.revokeObjectURL(recordedTake.backdropSnapshotUrl)
             setRecordedTake(null)
           }}
           onToast={showInlineToast}

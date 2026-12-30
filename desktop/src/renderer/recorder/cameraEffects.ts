@@ -7,10 +7,10 @@ import loaderUrl from '@mediapipe/tasks-vision/vision_wasm_module_internal.js?ur
 import binaryUrl from '@mediapipe/tasks-vision/vision_wasm_module_internal.wasm?url'
 import personUrl from './vision/selfie_segmenter.tflite?url'
 import faceUrl from './vision/face_landmarker.task?url'
-import { CameraGlPipeline } from './cameraGl'
+import { CameraGlPipeline, type DepthLayerSpec } from './cameraGl'
 import { applyLutToThumbnail, looks, type CameraLook } from './cameraLut'
 
-export { applyLutToThumbnail, looks, type CameraLook }
+export { applyLutToThumbnail, looks, type CameraLook, type DepthLayerSpec }
 
 export interface CameraEffects {
   look: CameraLook
@@ -152,8 +152,9 @@ export class CameraBackground {
     video: HTMLVideoElement,
     fx: CameraEffects,
     backdropMedia?: HTMLImageElement | HTMLVideoElement | null,
+    depthLayer?: DepthLayerSpec | null,
   ): HTMLVideoElement | HTMLCanvasElement | null {
-    const segmented = fx.background !== 'None'
+    const segmented = fx.background !== 'None' || Boolean(depthLayer)
     const hasBeauty = fx.beautify > 0
     const hasGrade = fx.look !== 'Original' || fx.light > 0
     if (!segmented && !hasBeauty && !hasGrade) return video
@@ -169,9 +170,9 @@ export class CameraBackground {
     const mask = segmented ? this.person?.result?.mask : undefined
     const facePoints = hasBeauty ? this.face?.result?.face : undefined
 
-    // Primary path: WebGL2 GPU pipeline (3D LUT, filmic fill light, bilateral beauty, joint-bilateral matte, disc bokeh)
+    // Primary path: WebGL2 GPU pipeline (3D LUT, filmic fill light, bilateral beauty, joint-bilateral matte, disc bokeh, depth layer)
     if (this.gl.available) {
-      const rendered = this.gl.render(video, fx, mask, facePoints, backdropMedia)
+      const rendered = this.gl.render(video, fx, mask, facePoints, backdropMedia, depthLayer)
       if (rendered) return rendered
     }
 

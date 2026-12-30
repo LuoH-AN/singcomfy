@@ -1,4 +1,6 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import brandIconUrl from '../../../build/icons/64x64.png'
+import type { ExportAspectRatio, PipCorner, RecorderLayout, VisualizerPalette } from '@shared/types'
 import {
   createAudioBufferFromStem,
   createReverbBank,
@@ -10,7 +12,20 @@ import {
 } from '../recorder/mixEngine'
 import { applyCustomPreset, suggest } from '../recorder/smartMix'
 import { findCustomPreset, isBuiltInStyle, isCustomStyle } from '../recorder/mixPresets'
-import { exportRecordedTake, type RecordedTake } from '../recorder/recorderEngine'
+import {
+  ASPECT_RATIO_OPTIONS,
+  PIP_CORNER_OPTIONS,
+  RECORDING_STYLE_OPTIONS,
+  exportRecordedTake,
+  getAspectDimensions,
+  isSameOutputConfig,
+  renderCompositorFrame,
+  type OutputStyleConfig,
+  type RecordedTake,
+} from '../recorder/recorderEngine'
+import { CameraBackground, defaultCamera } from '../recorder/cameraEffects'
+import { VISUALIZER_OPTIONS, VISUALIZER_PALETTES, type VisualizerStyle } from '../recorder/visualizers'
+import { OfflineSpectrumAnalyzer } from '../recorder/fft'
 import { cameraTiming } from '../recorder/profiles'
 import { StudioMixer, StemTimeline, useLevels } from './StudioMixer'
 import { Icon } from './Icons'
@@ -24,7 +39,7 @@ interface RecorderReviewModalProps {
   onToast: (message: string, tone?: 'info' | 'warning' | 'error', savedPath?: string) => void
 }
 
-// Each queued job owns the take's encoded packets after review closes.
+// Each queued job owns a copy of encoded packets after review closes.
 let exportQueue = Promise.resolve()
 
 export function RecorderReviewModal({
@@ -72,13 +87,34 @@ export function RecorderReviewModal({
     initial.audioOffsetMs = audioOffsetMs
     return initial
   })
+
+  // Post-record recording video style, aspect ratio, visualizer, palette & PiP corner state
+  const [outputConfig, setOutputConfig] = useState<OutputStyleConfig>(() => ({ ...take.originalConfig }))
+  const isModified = !checkResult && !isSameOutputConfig(outputConfig, take.originalConfig)
+  const hasCameraSource = Boolean(take.cameraPreviewUrl)
+  const hasKaraokeSource = Boolean(take.karaokePreviewUrl)
+  const canUseStyle = useCallback((id: RecorderLayout): boolean => {
+    if (id === take.originalConfig.layout) return true
+    if (id === 'visualizer' || id === 'vinyl_card') return true
+    if (id === 'camera' || id === 'depth_layer') return hasCameraSource
+    // split, floating_card, corner_pip work whenever at least camera or karaoke was captured
+    return hasCameraSource || hasKaraokeSource
+  }, [take.originalConfig.layout, hasCameraSource, hasKaraokeSource])
+
   const [original, setOriginal] = useState(false)
   const [loop, setLoop] = useState(!!checkResult)
   const [playing, setPlaying] = useState(false)
   const [currentTime, setCurrentTime] = useState(0)
   const [exporting, setExporting] = useState(false)
+  const [depthStatus, setDepthStatus] = useState('')
 
   const videoRef = useRef<HTMLVideoElement | null>(null)
+  const camVideoRef = useRef<HTMLVideoElement | null>(null)
+  const karVideoRef = useRef<HTMLVideoElement | null>(null)
+  const previewCanvasRef = useRef<HTMLCanvasElement | null>(null)
+  const brandImgRef = useRef<HTMLImageElement | null>(null)
+  const backdropMediaRef = useRef<HTMLImageElement | HTMLVideoElement | null>(null)
+  const reviewBg = useMemo(() => new CameraBackground(), [])
   const audioCtxRef = useRef<AudioContext | null>(null)
   const vocalBufRef = useRef<AudioBuffer | null>(null)
   const backingBufRef = useRef<AudioBuffer | null>(null)
@@ -91,6 +127,52 @@ export function RecorderReviewModal({
   const audioStartRef = useRef(0)
   const mixRef = useRef(mix)
   const audition = useRef(mix)
+  const currentTimeRef = useRef(currentTime)
+  currentTimeRef.current = currentTime
+  const outputConfigRef = useRef(outputConfig)
+  outputConfigRef.current = outputConfig
+
+  const aspectDims = getAspectDimensions(outputConfig.aspectRatio)
+  const useRecomposePreview = !checkResult && isModified
+
+  // Preload brand icon & optional backdrop snapshot from capture
+  useEffect(() => {
+    const img = new Image()
+    img.src = brandIconUrl
+    brandImgRef.current = img
+
+    if (take.backdropSnapshotUrl) {
+      if (take.backdropSnapshotType === 'video') {
+        const vid = document.createElement('video')
+        vid.src = take.backdropSnapshotUrl
+        vid.muted = true
+        vid.loop = true
+        vid.playsInline = true
+        void vid.play().catch(() => {})
+        backdropMediaRef.current = vid
+      } else {
+        const bImg = new Image()
+        bImg.src = take.backdropSnapshotUrl
+        backdropMediaRef.current = bImg
+      }
+    }
+    return () => {
+      if (backdropMediaRef.current instanceof HTMLVideoElement) {
+        backdropMediaRef.current.pause()
+        backdropMediaRef.current.removeAttribute('src')
+        backdropMediaRef.current.load()
+      }
+      backdropMediaRef.current = null
+    }
+  }, [take.backdropSnapshotUrl, take.backdropSnapshotType])
+
+  // Track person matte live when previewing Depth Layer post-record
+  const needLiveDepth = useRecomposePreview && outputConfig.layout === 'depth_layer' && hasCameraSource
+  useEffect(() => {
+    if (!needLiveDepth) return
+    return reviewBg.track('person', setDepthStatus)
+  }, [needLiveDepth, reviewBg])
+  useEffect(() => () => reviewBg.dispose(), [reviewBg])
 
   // Prepare Web Audio context, decoded stem buffers, and studio reverb bank once for this take
   useEffect(() => {
@@ -108,10 +190,79 @@ export function RecorderReviewModal({
     }
   }, [take])
 
+  // Render live re-composed preview canvas whenever style/aspect/visualizer/palette differs from original
+  const previewAnalyzer = useMemo(() => new OfflineSpectrumAnalyzer(48000, 1024, 28), [])
+  useEffect(() => {
+    if (!useRecomposePreview) return
+    let rafId = 0
+    let lastTs = performance.now()
+
+    const drawLoop = (now: number): void => {
+      const canvas = previewCanvasRef.current
+      if (canvas) {
+        const ctx = canvas.getContext('2d')
+        if (ctx) {
+          const dtSec = Math.max(0.016, Math.min(0.08, (now - lastTs) / 1000))
+          lastTs = now
+          const t = currentTimeRef.current
+          const cfg = outputConfigRef.current
+
+          // Compute real FFT spectrum from stems for live visualizer / vinyl preview
+          const vStem = take.vocalStem
+          const bStem = take.backingStem
+          const sampleRate = bStem?.sampleRate ?? vStem?.sampleRate ?? 48000
+          const centerSample = Math.round(t * sampleRate)
+          const leftArr = bStem?.left ?? vStem?.left ?? new Float32Array(1024)
+          const rightArr = bStem?.right ?? vStem?.right ?? null
+          const spec = previewAnalyzer.analyzeWindow(leftArr, rightArr, centerSample, dtSec)
+
+          const camEl = camVideoRef.current
+          const karEl = karVideoRef.current
+          renderCompositorFrame(ctx, {
+            layout: cfg.layout,
+            aspectRatio: cfg.aspectRatio,
+            pipCorner: cfg.pipCorner,
+            showWatermark: cfg.showWatermark,
+            showTitle: cfg.showTitle,
+            songTitle: cfg.songTitle,
+            effects: defaultCamera,
+            background: reviewBg,
+            cameraVideo: camEl,
+            cameraFrame: cfg.layout !== 'depth_layer' && camEl && camEl.readyState >= 2 ? camEl : undefined,
+            cameraFrameWidth: camEl?.videoWidth,
+            cameraFrameHeight: camEl?.videoHeight,
+            cameraAlreadyMirrored: false,
+            karaokeVideo: karEl,
+            karaokeFrame: karEl && karEl.readyState >= 2 ? karEl : undefined,
+            karaokeFrameWidth: karEl?.videoWidth,
+            karaokeFrameHeight: karEl?.videoHeight,
+            karaokeCrop: null,
+            backdropMedia: backdropMediaRef.current,
+            visualizerStyle: cfg.visualizerStyle,
+            visualizerPalette: cfg.visualizerPalette,
+            visualizerBins: spec.bins,
+            visualizerPeaks: spec.peaks,
+            bassEnergy: spec.bass,
+            timeSec: t,
+            durationSec: take.durationSec,
+            progressSec: t,
+            brandIcon: brandImgRef.current,
+          })
+        }
+      }
+      rafId = requestAnimationFrame(drawLoop)
+    }
+
+    rafId = requestAnimationFrame(drawLoop)
+    return () => cancelAnimationFrame(rafId)
+  }, [useRecomposePreview, take, previewAnalyzer, reviewBg])
+
   const stopAudio = useCallback(() => {
     mixHandleRef.current?.stop()
     mixHandleRef.current = null
     if (videoRef.current) videoRef.current.playbackRate = 1
+    if (camVideoRef.current) camVideoRef.current.pause()
+    if (karVideoRef.current) karVideoRef.current.pause()
   }, [])
 
   const syncAudio = useCallback(() => {
@@ -135,6 +286,14 @@ export function RecorderReviewModal({
       levels.voice.curve,
       speed.current,
     )
+    if (camVideoRef.current) {
+      camVideoRef.current.currentTime = offsetSec
+      void camVideoRef.current.play().catch(() => {})
+    }
+    if (karVideoRef.current) {
+      karVideoRef.current.currentTime = offsetSec
+      void karVideoRef.current.play().catch(() => {})
+    }
   }, [levels.voice.curve])
 
   const compare = useCallback(() => {
@@ -166,6 +325,8 @@ export function RecorderReviewModal({
       if (resume) await ctx.resume()
       if (generation.current !== id) return
       video.currentTime = time
+      if (camVideoRef.current) camVideoRef.current.currentTime = time
+      if (karVideoRef.current) karVideoRef.current.currentTime = time
       while (video.seeking || video.readyState < HTMLMediaElement.HAVE_CURRENT_DATA) {
         await new Promise(requestAnimationFrame)
         if (generation.current !== id || video !== videoRef.current) return
@@ -224,6 +385,10 @@ export function RecorderReviewModal({
     }
   }, [original, playing, stopAudio, syncAudio])
 
+  const updateOutput = useCallback((partial: Partial<OutputStyleConfig>) => {
+    setOutputConfig((prev) => ({ ...prev, ...partial }))
+  }, [])
+
   const handleExport = useCallback(async () => {
     if (exporting) return
     setExporting(true)
@@ -235,14 +400,23 @@ export function RecorderReviewModal({
         stopAudio()
         setPlaying(false)
       }
-      const name = take.songTitle ? `${take.songTitle} - SingComfy` : 'singcomfy-cover'
+      const cfg = outputConfigRef.current
+      const name = (cfg.songTitle || take.songTitle) ? `${cfg.songTitle || take.songTitle} - SingComfy` : 'singcomfy-cover'
       const recorder = window.singcomfy.recorder
       const { saveId, error } = await recorder.chooseDestination(name)
       if (error) throw new Error(error)
       if (saveId === undefined) return
       const settings = mixRef.current
+      const recompose = !isSameOutputConfig(cfg, take.originalConfig)
+      const backdropMedia = backdropMediaRef.current
+      const brandIcon = brandImgRef.current
+
       exportQueue = exportQueue.then(async () => {
-        const data = await exportRecordedTake(take, settings, levels.voice.curve).catch(async (err) => {
+        const data = await exportRecordedTake(take, settings, levels.voice.curve, cfg, {
+          backdropMedia,
+          brandIcon,
+          background: null,
+        }).catch(async (err) => {
           await recorder.finishSave(saveId, null)
           throw err
         })
@@ -252,7 +426,12 @@ export function RecorderReviewModal({
       }).catch((err) => {
         onToast(`${name} · ${err instanceof Error ? err.message : 'Export failed.'}`, 'error')
       })
-      onToast('Saving in the background. You can record again.', 'info')
+      onToast(
+        recompose
+          ? 'Re-composing video style & saving in the background…'
+          : 'Saving in the background. You can record again.',
+        'info',
+      )
       onClose()
     } catch (err) {
       onToast(err instanceof Error ? err.message : 'Export failed.', 'error')
@@ -261,6 +440,10 @@ export function RecorderReviewModal({
     }
   }, [exporting, onClose, onToast, stopAudio, take, levels.voice.curve])
 
+  const previewScale = Math.min(360 / aspectDims.width, 480 / aspectDims.height)
+  const previewW = Math.round(aspectDims.width * previewScale)
+  const previewH = Math.round(aspectDims.height * previewScale)
+
   return (
     <div className="rec-review-backdrop" role="dialog" aria-modal="true" aria-label="Review and mix recording">
       <div className="rec-review-modal">
@@ -268,7 +451,7 @@ export function RecorderReviewModal({
           <div>
             <h2>Review &amp; Mix</h2>
             <p className="rec-review-sub">
-              {take.songTitle || 'Untitled Cover'} · {fmtSec(take.durationSec)} · 1080×1920
+              {outputConfig.songTitle || take.songTitle || 'Untitled Cover'} · {fmtSec(take.durationSec)} · {aspectDims.width}×{aspectDims.height}
             </p>
           </div>
           <button type="button" className="icon-btn" aria-label="Close review" onClick={onClose}>
@@ -278,14 +461,21 @@ export function RecorderReviewModal({
 
         <div className="rec-review-grid">
           <div className="rec-review-stage">
-            <div className="rec-review-phone">
+            <div
+              className="rec-review-phone"
+              style={{
+                aspectRatio: `${aspectDims.width} / ${aspectDims.height}`,
+                maxInlineSize: aspectDims.width > aspectDims.height ? '360px' : undefined,
+              }}
+              onClick={() => void togglePlay()}
+            >
               <video
                 ref={videoRef}
                 src={take.previewVideoUrl}
                 muted
                 playsInline
                 className="rec-review-video"
-                onClick={() => void togglePlay()}
+                style={useRecomposePreview ? { position: 'absolute', opacity: 0, pointerEvents: 'none', width: 1, height: 1 } : undefined}
                 onPlay={() => setPlaying(true)}
                 onPlaying={syncAudio}
                 onSeeking={stopAudio}
@@ -294,6 +484,20 @@ export function RecorderReviewModal({
                 onPause={stopAudio}
                 onEnded={() => void transport(0, loop)}
               />
+              {take.cameraPreviewUrl ? (
+                <video ref={camVideoRef} src={take.cameraPreviewUrl} muted playsInline style={{ display: 'none' }} />
+              ) : null}
+              {take.karaokePreviewUrl ? (
+                <video ref={karVideoRef} src={take.karaokePreviewUrl} muted playsInline style={{ display: 'none' }} />
+              ) : null}
+              {useRecomposePreview ? (
+                <canvas
+                  ref={previewCanvasRef}
+                  width={previewW}
+                  height={previewH}
+                  className="rec-review-video"
+                />
+              ) : null}
             </div>
 
             <StemTimeline
@@ -345,6 +549,136 @@ export function RecorderReviewModal({
               <button className="btn primary" onClick={() => checkResult(mix)}>Use timing</button>
               <button className="mini-chip" onClick={onClose}>Retry</button>
             </> : <>
+              {/* Post-record Video Style, Aspect Ratio & Visualizer Switcher */}
+              <div className="rec-review-style-box">
+                <div className="rack-card-head">
+                  <span className="rack-label">Video Style &amp; Format</span>
+                  <div className="rec-aspect-strip" role="group" aria-label="Export aspect ratio">
+                    {ASPECT_RATIO_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className="rec-mini-seg"
+                        aria-pressed={outputConfig.aspectRatio === opt.id}
+                        disabled={exporting}
+                        onClick={() => updateOutput({ aspectRatio: opt.id as ExportAspectRatio })}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="rec-style-strip wrap" role="group" aria-label="Output recording style">
+                  {RECORDING_STYLE_OPTIONS.map((opt) => {
+                    const available = canUseStyle(opt.id)
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className="rec-style-chip"
+                        aria-pressed={outputConfig.layout === opt.id}
+                        disabled={!available || exporting}
+                        title={available ? opt.label : `${opt.label} requires captured camera/karaoke source`}
+                        onClick={() => updateOutput({ layout: opt.id })}
+                      >
+                        {opt.label}
+                      </button>
+                    )
+                  })}
+                </div>
+
+                <div className="rec-palette-row">
+                  <div className="rec-palette-swatches" role="group" aria-label="Color palette">
+                    {VISUALIZER_PALETTES.map((pal) => (
+                      <button
+                        key={pal.id}
+                        type="button"
+                        className="rec-palette-dot"
+                        aria-label={`${pal.label} palette`}
+                        aria-pressed={outputConfig.visualizerPalette === pal.id}
+                        title={pal.label}
+                        style={{ background: pal.swatch }}
+                        onClick={() => updateOutput({ visualizerPalette: pal.id as VisualizerPalette })}
+                      />
+                    ))}
+                  </div>
+
+                  {outputConfig.layout === 'corner_pip' ? (
+                    <div className="rec-corner-strip" role="group" aria-label="PiP corner">
+                      {PIP_CORNER_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          className="rec-mini-seg"
+                          aria-pressed={outputConfig.pipCorner === opt.id}
+                          onClick={() => updateOutput({ pipCorner: opt.id as PipCorner })}
+                        >
+                          {opt.label}
+                        </button>
+                      ))}
+                    </div>
+                  ) : null}
+
+                  <label className="studio-monitor compact">
+                    <input
+                      type="checkbox"
+                      checked={outputConfig.showWatermark}
+                      onChange={(e) => updateOutput({ showWatermark: e.target.checked })}
+                    />
+                    Badge
+                  </label>
+                </div>
+
+                {outputConfig.layout === 'visualizer' ? (
+                  <div className="rec-viz-grid" role="group" aria-label="Visualizer style">
+                    {VISUALIZER_OPTIONS.map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        className="rec-viz-chip"
+                        aria-pressed={outputConfig.visualizerStyle === opt.id}
+                        title={opt.label}
+                        onClick={() => updateOutput({ visualizerStyle: opt.id as VisualizerStyle })}
+                      >
+                        {opt.short}
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+
+                {(outputConfig.layout === 'visualizer' || outputConfig.layout === 'vinyl_card' || outputConfig.layout === 'depth_layer' || outputConfig.layout === 'floating_card') ? (
+                  <div className="rack-footer-row">
+                    <label className="studio-monitor compact">
+                      <input
+                        type="checkbox"
+                        checked={outputConfig.showTitle}
+                        onChange={(e) => updateOutput({ showTitle: e.target.checked })}
+                      />
+                      Title
+                    </label>
+                    <input
+                      type="text"
+                      className="rec-select compact"
+                      style={{ flex: 1, maxInlineSize: 'none' }}
+                      value={outputConfig.songTitle}
+                      placeholder="Song title..."
+                      onChange={(e) => updateOutput({ songTitle: e.target.value })}
+                    />
+                  </div>
+                ) : null}
+
+                {outputConfig.layout === 'depth_layer' && isModified && take.originalConfig.layout !== 'depth_layer' ? (
+                  <small className="rack-subtle">
+                    {depthStatus || 'Live GPU matte previews behind singer. Offline export uses stylized halo fallback when WebGL2 matte is unavailable.'}
+                  </small>
+                ) : isModified ? (
+                  <small className="rack-subtle">
+                    Output style changed: MP4 will re-compose cleanly on export.
+                  </small>
+                ) : null}
+              </div>
+
               <StudioMixer
                 take={take}
                 levels={levels}
@@ -371,7 +705,7 @@ export function RecorderReviewModal({
                   onClick={() => void handleExport()}
                 >
                   <Icon name="download" />
-                  {exporting ? 'Choosing location…' : 'Save MP4'}
+                  {exporting ? 'Choosing location…' : isModified ? 'Re-compose & Save MP4' : 'Save MP4'}
                 </button>
               </div>
             </>}
