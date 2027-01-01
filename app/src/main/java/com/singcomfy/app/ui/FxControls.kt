@@ -37,6 +37,8 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
@@ -60,32 +62,42 @@ import com.singcomfy.app.dsp.FxState
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-val Pink = Color(0xFFF5F5F5)
-val Violet = Color(0xFFBDBDBD)
-val Gold = Color(0xFF8A8A8A)
-val Bg = Color(0xFF0A0A0A)
-val Surface1 = Color(0xFF171717)
-val Surface2 = Color(0xFF222222)
+var Pink = Color(0xFFF5F5F5)
+var Violet = Color(0xFFBDBDBD)
+var Gold = Color(0xFF8A8A8A)
+var Bg = Color(0xFF0A0A0A)
+var Surface1 = Color(0xFF171717)
+var Surface2 = Color(0xFF222222)
 
-val AppColors: ColorScheme = darkColorScheme(
-    primary = Pink,
-    onPrimary = Color(0xFF0A0A0A),
-    secondary = Violet,
-    tertiary = Gold,
-    background = Bg,
-    surface = Surface1,
-    surfaceVariant = Surface2,
-    surfaceContainer = Surface1,
-    surfaceContainerHigh = Surface2,
-    surfaceContainerHighest = Color(0xFF2C2C2C),
-    surfaceContainerLow = Color(0xFF101010),
-    onSurface = Color(0xFFF5F5F5),
-    onSurfaceVariant = Color(0xFFA3A3A3),
-    outline = Color(0xFF3A3A3A),
+val DarkColors: ColorScheme = darkColorScheme(
+    primary = Color(0xFFF5F5F5), onPrimary = Color(0xFF0A0A0A),
+    secondary = Color(0xFFBDBDBD), tertiary = Color(0xFF8A8A8A),
+    background = Color(0xFF0A0A0A), surface = Color(0xFF171717),
+    surfaceVariant = Color(0xFF222222), surfaceContainer = Color(0xFF171717),
+    surfaceContainerHigh = Color(0xFF222222), surfaceContainerHighest = Color(0xFF2C2C2C),
+    surfaceContainerLow = Color(0xFF101010), onSurface = Color(0xFFF5F5F5),
+    onSurfaceVariant = Color(0xFFA3A3A3), outline = Color(0xFF3A3A3A),
 )
+val LightColors: ColorScheme = lightColorScheme(
+    primary = Color(0xFF111111), onPrimary = Color(0xFFFFFFFF),
+    secondary = Color(0xFF525252), tertiary = Color(0xFF737373),
+    background = Color(0xFFF5F5F5), surface = Color(0xFFFFFFFF),
+    surfaceVariant = Color(0xFFE8E8E8), surfaceContainer = Color(0xFFFFFFFF),
+    surfaceContainerHigh = Color(0xFFEEEEEE), surfaceContainerHighest = Color(0xFFE2E2E2),
+    surfaceContainerLow = Color(0xFFFAFAFA), onSurface = Color(0xFF111111),
+    onSurfaceVariant = Color(0xFF5C5C5C), outline = Color(0xFFC9C9C9),
+)
+var AppColors: ColorScheme = DarkColors
 
 @Composable
-fun SingTheme(content: @Composable () -> Unit) = MaterialTheme(
+fun SingTheme(content: @Composable () -> Unit) {
+    val dark = isSystemInDarkTheme()
+    AppColors = if (dark) DarkColors else LightColors
+    Pink = if (dark) Color(0xFFF5F5F5) else Color(0xFF111111)
+    Violet = if (dark) Color(0xFFBDBDBD) else Color(0xFF525252)
+    Gold = if (dark) Color(0xFF8A8A8A) else Color(0xFF737373)
+    Bg = AppColors.background; Surface1 = AppColors.surface; Surface2 = AppColors.surfaceVariant
+    MaterialTheme(
     colorScheme = AppColors,
     shapes = androidx.compose.material3.Shapes(
         extraSmall = RoundedCornerShape(10.dp),
@@ -98,6 +110,7 @@ fun SingTheme(content: @Composable () -> Unit) = MaterialTheme(
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.material3.LocalContentColor provides AppColors.onSurface, content = content
     )
+    }
 }
 
 fun formatSemis(s: Float): String {

@@ -53,6 +53,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.util.UnstableApi
+import com.kyant.backdrop.backdrops.layerBackdrop
+import com.kyant.backdrop.backdrops.rememberLayerBackdrop
+import com.kyant.backdrop.drawBackdrop
+import com.kyant.backdrop.effects.blur
+import com.kyant.backdrop.effects.lens
+import com.kyant.backdrop.effects.vibrancy
+import com.kyant.backdrop.highlight.Highlight
+import com.kyant.backdrop.shadow.Shadow
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import com.google.common.util.concurrent.ListenableFuture
@@ -299,6 +307,7 @@ class MainActivity : ComponentActivity() {
         BackHandler(enabled = showLiveFx) { liveFxOpen.value = false }
         BackHandler(enabled = showPlayer && !showLiveFx) { playerOpen.value = false }
         val visibleTabs = listOf(Tab.BROWSER, Tab.LIBRARY, Tab.SONGBOOK)
+        val backdrop = rememberLayerBackdrop()
         Box(Modifier.fillMaxSize()) {
             Scaffold(
                 containerColor = Bg,
@@ -337,12 +346,21 @@ class MainActivity : ComponentActivity() {
                                 onRecord = { title -> launchRecorder(RecorderSource.LIBRARY, title) },
                             )
                             NavigationBar(
-                                containerColor = Surface1.copy(alpha = 0.78f),
+                                containerColor = Color.Transparent,
                                 modifier = Modifier
                                     .padding(horizontal = 16.dp, vertical = 10.dp)
-                                    .shadow(18.dp, RoundedCornerShape(30.dp))
-                                    .clip(RoundedCornerShape(30.dp))
-                                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(30.dp)),
+                                    .drawBackdrop(
+                                        backdrop = backdrop,
+                                        shape = { RoundedCornerShape(30.dp) },
+                                        effects = {
+                                            vibrancy()
+                                            blur(8f.dp.toPx())
+                                            lens(16f.dp.toPx(), 32f.dp.toPx())
+                                        },
+                                        highlight = { Highlight.Default },
+                                        shadow = { Shadow.Default },
+                                        onDrawSurface = { drawRect(Surface1.copy(alpha = 0.45f)) },
+                                    ),
                             ) {
                                 visibleTabs.forEach { t ->
                                     NavigationBarItem(
@@ -358,7 +376,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             ) { pad ->
-                Box(Modifier.padding(pad).fillMaxSize()) {
+                Box(Modifier.padding(pad).fillMaxSize().layerBackdrop(backdrop)) {
                     when (current) {
                         Tab.BROWSER -> WebScreen(
                             hasLiveFx = FlavorFeature.hasLiveFx,

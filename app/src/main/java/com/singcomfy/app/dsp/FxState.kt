@@ -103,7 +103,7 @@ object FxState {
     fun update(block: (FxParams) -> FxParams) = set(block(_params.value), persist = true, isRestore = false)
 
     /** Applies a programmatic per-song memory restore without triggering song-memory persistence observers. */
-    fun restore(block: (FxParams) -> FxParams) = set(block(_params.value), persist = true, isRestore = true)
+    fun restore(block: (FxParams) -> FxParams) = set(block(_params.value), persist = false, isRestore = true)
 
     fun set(value: FxParams, persist: Boolean = true, isRestore: Boolean = false) {
         current = value
@@ -123,7 +123,7 @@ object FxState {
             putString("eq", value.eqGains.joinToString(","))
             putFloat("gain", value.gainDb)
             putFloat("balance", value.balance)
-            apply()
+            commit()
         }
     }
 
