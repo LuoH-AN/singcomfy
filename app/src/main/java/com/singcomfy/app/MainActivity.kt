@@ -376,6 +376,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             ) { pad ->
+                Box(Modifier.fillMaxSize().layerBackdrop(backdrop)) {
                     when (current) {
                         Tab.BROWSER -> WebScreen(
                             hasLiveFx = FlavorFeature.hasLiveFx,
