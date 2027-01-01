@@ -170,7 +170,7 @@ fun MiniPlayer(
         Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
             Text(title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold, fontSize = 13.sp)
             Text(
-                "Key ${formatSemis(fx.pitchSemitones)}" + (s.meta.artist?.let { " · $it" } ?: ""),
+                "音调 ${formatSemis(fx.pitchSemitones)}" + (s.meta.artist?.let { " · $it" } ?: ""),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 style = MaterialTheme.typography.bodySmall,

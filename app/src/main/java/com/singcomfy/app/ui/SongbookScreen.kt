@@ -285,7 +285,7 @@ fun SongbookScreen(
                 EmptySongbookCard(
                     icon = Icons.Default.Star,
                     title = "还没有保存的歌曲",
-                    body = "Tap the star icon on any YouTube song or local track to save it here alongside your preferred key.",
+                    body = "点任意 YouTube 歌曲或本地音轨上的星标，即可连同你偏好的音调一起保存到这里。",
                 )
             } else {
                 LazyColumn(

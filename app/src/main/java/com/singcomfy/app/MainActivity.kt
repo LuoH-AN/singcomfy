@@ -25,6 +25,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.calculateTopPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -354,12 +355,12 @@ class MainActivity : ComponentActivity() {
                                         shape = { RoundedCornerShape(30.dp) },
                                         effects = {
                                             vibrancy()
-                                            blur(8f.dp.toPx())
-                                            lens(16f.dp.toPx(), 32f.dp.toPx())
+                                            blur(3f.dp.toPx())
+                                            lens(24f.dp.toPx(), 48f.dp.toPx())
                                         },
                                         highlight = { Highlight.Default },
                                         shadow = { Shadow.Default },
-                                        onDrawSurface = { drawRect(Surface1.copy(alpha = 0.45f)) },
+                                        onDrawSurface = { drawRect(Surface1.copy(alpha = 0.28f)) },
                                     ),
                             ) {
                                 visibleTabs.forEach { t ->
@@ -376,7 +377,7 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             ) { pad ->
-                Box(Modifier.padding(pad).fillMaxSize().layerBackdrop(backdrop)) {
+                Box(Modifier.fillMaxSize().layerBackdrop(backdrop).padding(top = pad.calculateTopPadding())) {
                     when (current) {
                         Tab.BROWSER -> WebScreen(
                             hasLiveFx = FlavorFeature.hasLiveFx,

@@ -1354,7 +1354,7 @@ private fun SearchSongbookOverlay(
 
             if (bookmarks.isEmpty()) {
                 Text(
-                    "Tap the star icon on any song to bookmark it here along with your saved key.",
+                    "点任意歌曲上的星标，即可连同保存的音调一起收藏到这里。",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 8.dp),

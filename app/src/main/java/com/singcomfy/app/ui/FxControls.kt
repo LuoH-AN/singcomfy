@@ -243,7 +243,7 @@ fun EqSection(p: FxParams, compact: Boolean) {
 @Composable
 fun FxPanel(p: FxParams, compact: Boolean = false, showTempo: Boolean = true) {
     Column(Modifier.fillMaxWidth()) {
-        SectionTitle("Key / Pitch")
+        SectionTitle("音调 / 变调")
         PitchControl(p, compact)
 
         if (showTempo) {
