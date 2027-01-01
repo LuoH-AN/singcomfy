@@ -25,7 +25,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.calculateTopPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
@@ -377,7 +376,6 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             ) { pad ->
-                Box(Modifier.fillMaxSize().layerBackdrop(backdrop).padding(top = pad.calculateTopPadding())) {
                     when (current) {
                         Tab.BROWSER -> WebScreen(
                             hasLiveFx = FlavorFeature.hasLiveFx,
