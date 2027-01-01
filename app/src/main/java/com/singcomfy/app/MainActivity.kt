@@ -12,6 +12,10 @@ import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,9 +77,9 @@ import com.singcomfy.app.ui.WebScreen
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 enum class Tab(val label: String, val icon: ImageVector) {
-    BROWSER("Sing", Icons.Default.SmartDisplay),
-    LIBRARY("Library", Icons.Default.LibraryMusic),
-    SONGBOOK("Songbook", Icons.Default.Bookmarks),
+    BROWSER("演唱", Icons.Default.SmartDisplay),
+    LIBRARY("曲库", Icons.Default.LibraryMusic),
+    SONGBOOK("歌单", Icons.Default.Bookmarks),
 }
 
 @UnstableApi
@@ -210,7 +214,7 @@ class MainActivity : ComponentActivity() {
 
     private fun launchRecorder(source: RecorderSource, title: String) {
         if (FlavorFeature.stopLiveFxIfRunning(this)) {
-            Toast.makeText(this, "Paused Live FX so backing key & EQ record cleanly", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "已暂停实时效果，保证伴奏音调与均衡干净录制", Toast.LENGTH_SHORT).show()
         }
         liveFxOpen.value = false
         recorderRequest.value = source to title
@@ -220,7 +224,7 @@ class MainActivity : ComponentActivity() {
     fun openLink(url: String) {
         val parsed = url.toHttpUrlOrNull()
         if (parsed == null || !parsed.isHttps) {
-            Toast.makeText(this, "Only secure HTTPS links are supported", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "仅支持安全的 HTTPS 链接", Toast.LENGTH_SHORT).show()
             return
         }
         val isDirectMedia = Regex(
@@ -314,14 +318,14 @@ class MainActivity : ComponentActivity() {
                                     Dot(Pink)
                                     Icon(Icons.Default.GraphicEq, null, tint = Pink, modifier = Modifier.size(16.dp))
                                     Text(
-                                        "Live FX is active for other apps",
+                                        "实时效果已对其他应用生效",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = Color.White,
                                         fontWeight = FontWeight.SemiBold,
                                         modifier = Modifier.weight(1f),
                                     )
                                     Text(
-                                        "Manage",
+                                        "管理",
                                         style = MaterialTheme.typography.labelMedium,
                                         color = Pink,
                                         fontWeight = FontWeight.Bold,
@@ -332,14 +336,21 @@ class MainActivity : ComponentActivity() {
                                 onOpen = { playerOpen.value = true },
                                 onRecord = { title -> launchRecorder(RecorderSource.LIBRARY, title) },
                             )
-                            NavigationBar(containerColor = Surface1) {
+                            NavigationBar(
+                                containerColor = Surface1.copy(alpha = 0.78f),
+                                modifier = Modifier
+                                    .padding(horizontal = 16.dp, vertical = 10.dp)
+                                    .shadow(18.dp, RoundedCornerShape(30.dp))
+                                    .clip(RoundedCornerShape(30.dp))
+                                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(30.dp)),
+                            ) {
                                 visibleTabs.forEach { t ->
                                     NavigationBarItem(
                                         selected = current == t,
                                         onClick = { tab.value = t },
                                         icon = { Icon(t.icon, t.label) },
                                         label = { Text(t.label) },
-                                        colors = NavigationBarItemDefaults.colors(indicatorColor = Pink.copy(alpha = 0.22f))
+                                        colors = NavigationBarItemDefaults.colors(indicatorColor = Color.White.copy(alpha = 0.16f))
                                     )
                                 }
                             }

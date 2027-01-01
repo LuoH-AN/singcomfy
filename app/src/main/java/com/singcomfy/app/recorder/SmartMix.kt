@@ -10,7 +10,7 @@ import kotlinx.coroutines.ensureActive
 private fun db(gain: Float) = 20f * log10(max(.00001f, gain))
 private fun gain(db: Float) = 10f.pow(db / 20f)
 fun voiceLabel(volume: Float): String {
-    if (volume <= 0.0001f) return "Muted"
+    if (volume <= 0.0001f) return "静音"
     val v = (200f * log10(volume)).roundToInt() / 10f
     return (if (v > 0f) "+" else "") + "%.1f dB".format(v)
 }

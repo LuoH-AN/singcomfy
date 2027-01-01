@@ -110,7 +110,7 @@ object FlavorFeature {
                     },
                     dismissButton = {
                         Row {
-                            TextButton(onClick = { UpdateChecker.skip(activity, u.version) }) { Text("Skip") }
+                            TextButton(onClick = { UpdateChecker.skip(activity, u.version) }) { Text("跳过") }
                             TextButton(onClick = { UpdateChecker.dismissDialog(activity) }) { Text("Later") }
                         }
                     }
@@ -136,7 +136,7 @@ object FlavorFeature {
                         }
                     },
                     confirmButton = {
-                        TextButton(onClick = UpdateChecker::cancelDownload) { Text("Cancel") }
+                        TextButton(onClick = UpdateChecker::cancelDownload) { Text("取消") }
                     }
                 )
             }
@@ -166,7 +166,7 @@ object FlavorFeature {
                 text = { Text(current.message) },
                 confirmButton = {
                     current.update?.let { update ->
-                        TextButton(onClick = { UpdateChecker.startDownload(activity, update) }) { Text("Retry") }
+                        TextButton(onClick = { UpdateChecker.startDownload(activity, update) }) { Text("重试") }
                     }
                 },
                 dismissButton = {

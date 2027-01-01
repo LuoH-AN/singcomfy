@@ -175,7 +175,7 @@ fun SongbookScreen(
     ) { res ->
         if (res.resultCode == Activity.RESULT_OK) {
             refreshGen++
-            Toast.makeText(ctx, "Recording deleted", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "录制已删除", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -197,15 +197,15 @@ fun SongbookScreen(
         try {
             val deleted = ctx.contentResolver.delete(rec.uri, null, null)
             if (deleted > 0) {
-                Toast.makeText(ctx, "Recording deleted", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, "录制已删除", Toast.LENGTH_SHORT).show()
                 refreshGen++
             } else {
-                Toast.makeText(ctx, "Could not delete recording", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, "无法删除录制", Toast.LENGTH_SHORT).show()
             }
         } catch (sec: RecoverableSecurityException) {
             deleteConsentLauncher.launch(IntentSenderRequest.Builder(sec.userAction.actionIntent.intentSender).build())
         } catch (_: Throwable) {
-            Toast.makeText(ctx, "Could not delete recording", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, "无法删除录制", Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -216,7 +216,7 @@ fun SongbookScreen(
             putExtra(Intent.EXTRA_SUBJECT, rec.title)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        runCatching { ctx.startActivity(Intent.createChooser(intent, "Share cover")) }
+        runCatching { ctx.startActivity(Intent.createChooser(intent, "分享翻唱")) }
     }
 
     Column(Modifier.fillMaxSize().padding(horizontal = 14.dp)) {
@@ -226,27 +226,27 @@ fun SongbookScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Songbook", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = Pink)
+                Text("歌单", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = Pink)
                 Text(
-                    "Saved songs, key memories & your covers",
+                    "保存的歌曲、音调记忆与你的翻唱",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
             if (showRecordings) {
                 IconButton(onClick = { refreshGen++ }) {
-                    Icon(Icons.Default.Refresh, contentDescription = "Refresh recordings")
+                    Icon(Icons.Default.Refresh, contentDescription = "刷新录制")
                 }
             }
             if (hasLiveFx) {
                 Box {
                     IconButton(onClick = { showOverflow = true }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                        Icon(Icons.Default.MoreVert, contentDescription = "更多选项")
                     }
                     DropdownMenu(expanded = showOverflow, onDismissRequest = { showOverflow = false }) {
                         DropdownMenuItem(
                             leadingIcon = { Icon(Icons.Default.GraphicEq, null, tint = Pink, modifier = Modifier.size(18.dp)) },
-                            text = { Text("Live FX (other apps)") },
+                            text = { Text("实时效果（其他应用）") },
                             onClick = {
                                 showOverflow = false
                                 onGoLive()
@@ -265,7 +265,7 @@ fun SongbookScreen(
                 shape = SegmentedButtonDefaults.itemShape(0, 2),
                 colors = SegmentedButtonDefaults.colors(activeContainerColor = Pink.copy(alpha = 0.25f)),
             ) {
-                Text(if (savedCount > 0) "Saved ($savedCount)" else "Saved")
+                Text(if (savedCount > 0) "Saved ($savedCount)" else "已保存")
             }
             SegmentedButton(
                 selected = showRecordings,
@@ -274,7 +274,7 @@ fun SongbookScreen(
                 colors = SegmentedButtonDefaults.colors(activeContainerColor = Pink.copy(alpha = 0.25f)),
             ) {
                 val recCount = recordings?.size ?: 0
-                Text(if (recCount > 0) "Recordings ($recCount)" else "Recordings")
+                Text(if (recCount > 0) "Recordings ($recCount)" else "我的录制")
             }
         }
 
@@ -284,7 +284,7 @@ fun SongbookScreen(
             if (savedCount == 0) {
                 EmptySongbookCard(
                     icon = Icons.Default.Star,
-                    title = "No saved songs yet",
+                    title = "还没有保存的歌曲",
                     body = "Tap the star icon on any YouTube song or local track to save it here alongside your preferred key.",
                 )
             } else {
@@ -296,7 +296,7 @@ fun SongbookScreen(
                     if (localBookmarks.isNotEmpty()) {
                         item(key = "header_local") {
                             Text(
-                                "LOCAL TRACKS",
+                                "本地音轨",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 letterSpacing = 1.1.sp,
@@ -332,7 +332,7 @@ fun SongbookScreen(
                     if (webBookmarks.isNotEmpty()) {
                         item(key = "header_web") {
                             Text(
-                                "WEB & YOUTUBE SONGS",
+                                "网页与 YouTube 歌曲",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 letterSpacing = 1.1.sp,
@@ -360,7 +360,7 @@ fun SongbookScreen(
             } else if (list.isEmpty()) {
                 EmptySongbookCard(
                     icon = Icons.Default.Videocam,
-                    title = "No saved recordings yet",
+                    title = "还没有保存的录制",
                     body = "Tap Rec in Sing or Library to record a 9:16 karaoke cover. Covers saved to Movies/SingComfy appear here.",
                 )
             } else {
@@ -392,16 +392,16 @@ fun SongbookScreen(
     pendingDelete?.let { rec ->
         AlertDialog(
             onDismissRequest = { pendingDelete = null },
-            title = { Text("Delete recording?") },
+            title = { Text("删除这条录制？") },
             text = { Text("\"${rec.title}\" will be permanently removed from Movies/SingComfy.") },
             confirmButton = {
                 TextButton(onClick = {
                     val target = rec
                     pendingDelete = null
                     deleteRecording(target)
-                }) { Text("Delete", color = RecordRed) }
+                }) { Text("删除", color = RecordRed) }
             },
-            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { pendingDelete = null }) { Text("取消") } },
         )
     }
 }
@@ -471,7 +471,7 @@ private fun LocalSavedRow(
             Text(bookmark.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold)
             val meta = buildString {
                 if (bookmark.subtitle.isNotBlank()) append(bookmark.subtitle)
-                else append(if (bookmark.isVideo) "Local video" else "Local audio")
+                else append(if (bookmark.isVideo) "本地视频" else "本地音频")
                 if (memory != null) {
                     if (abs(memory.pitchSemitones) >= 0.01f) append(" · Key ${formatSemis(memory.pitchSemitones)}")
                     if (memory.vocalRemoval >= 0.05f) append(" · Vocal ${(memory.vocalRemoval * 100).roundToInt()}%")
@@ -494,11 +494,11 @@ private fun LocalSavedRow(
                 .clickable(onClick = onRecord),
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Icon(Icons.Default.FiberManualRecord, "Record", tint = RecordRed, modifier = Modifier.size(13.dp))
+                Icon(Icons.Default.FiberManualRecord, "录制", tint = RecordRed, modifier = Modifier.size(13.dp))
             }
         }
         IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
-            Icon(Icons.Default.DeleteOutline, "Remove", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+            Icon(Icons.Default.DeleteOutline, "移除", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
         }
     }
 }
@@ -524,7 +524,7 @@ private fun WebSavedRow(
             Modifier
                 .size(44.dp)
                 .clip(RoundedCornerShape(10.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF3E183A), Color(0xFF23193F)))),
+                .background(Brush.linearGradient(listOf(Color(0xFF272727), Color(0xFF202020)))),
             contentAlignment = Alignment.Center,
         ) {
             Icon(Icons.Default.Language, contentDescription = null, tint = Pink, modifier = Modifier.size(22.dp))
@@ -547,7 +547,7 @@ private fun WebSavedRow(
             )
         }
         IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
-            Icon(Icons.Default.DeleteOutline, "Remove", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
+            Icon(Icons.Default.DeleteOutline, "移除", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(19.dp))
         }
     }
 }
@@ -616,10 +616,10 @@ private fun RecordingRow(
             }
         }
         IconButton(onClick = onShare, modifier = Modifier.size(38.dp)) {
-            Icon(Icons.Default.Share, "Share recording", tint = Pink, modifier = Modifier.size(20.dp))
+            Icon(Icons.Default.Share, "分享录制", tint = Pink, modifier = Modifier.size(20.dp))
         }
         IconButton(onClick = onDelete, modifier = Modifier.size(38.dp)) {
-            Icon(Icons.Default.DeleteOutline, "Delete recording", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
+            Icon(Icons.Default.DeleteOutline, "删除录制", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(20.dp))
         }
     }
 }

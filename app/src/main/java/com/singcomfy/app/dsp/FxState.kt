@@ -39,15 +39,15 @@ data class FxParams(
 data class EqPreset(val name: String, val gains: List<Float>)
 
 val EQ_PRESETS = listOf(
-    EqPreset("Flat", listOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)),
-    EqPreset("Bass boost", listOf(7f, 6f, 4.5f, 2.5f, 0.5f, 0f, 0f, 0f, 0f, 0f)),
-    EqPreset("Karaoke", listOf(3f, 2.5f, 1f, 0f, -1.5f, -4f, -5f, -3f, 0f, 1f)),
-    EqPreset("Vocal boost", listOf(-2f, -1.5f, -1f, 0.5f, 2f, 3.5f, 3.5f, 2.5f, 1f, 0f)),
-    EqPreset("Treble boost", listOf(0f, 0f, 0f, 0f, 0f, 0.5f, 2f, 4f, 5.5f, 6.5f)),
-    EqPreset("Loudness", listOf(6f, 4.5f, 2f, 0f, -1f, 0f, 0f, 1.5f, 4f, 5f)),
-    EqPreset("Pop", listOf(-1f, 0.5f, 2.5f, 3.5f, 3f, 1f, -0.5f, -1f, -1f, -1f)),
-    EqPreset("Rock", listOf(4.5f, 3.5f, 2f, 0.5f, -1f, -1f, 0.5f, 2.5f, 3.5f, 4f)),
-    EqPreset("Small speaker", listOf(-6f, -3f, 2f, 3f, 1.5f, 0f, 1f, 2f, 2f, 1f)),
+    EqPreset("平直", listOf(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f)),
+    EqPreset("低音增强", listOf(7f, 6f, 4.5f, 2.5f, 0.5f, 0f, 0f, 0f, 0f, 0f)),
+    EqPreset("卡拉 OK", listOf(3f, 2.5f, 1f, 0f, -1.5f, -4f, -5f, -3f, 0f, 1f)),
+    EqPreset("人声增强", listOf(-2f, -1.5f, -1f, 0.5f, 2f, 3.5f, 3.5f, 2.5f, 1f, 0f)),
+    EqPreset("高音增强", listOf(0f, 0f, 0f, 0f, 0f, 0.5f, 2f, 4f, 5.5f, 6.5f)),
+    EqPreset("响度", listOf(6f, 4.5f, 2f, 0f, -1f, 0f, 0f, 1.5f, 4f, 5f)),
+    EqPreset("流行", listOf(-1f, 0.5f, 2.5f, 3.5f, 3f, 1f, -0.5f, -1f, -1f, -1f)),
+    EqPreset("摇滚", listOf(4.5f, 3.5f, 2f, 0.5f, -1f, -1f, 0.5f, 2.5f, 3.5f, 4f)),
+    EqPreset("小扬声器", listOf(-6f, -3f, 2f, 3f, 1.5f, 0f, 1f, 2f, 2f, 1f)),
 )
 
 /** Global, persisted effect settings shared by the in-app player and Live FX. */

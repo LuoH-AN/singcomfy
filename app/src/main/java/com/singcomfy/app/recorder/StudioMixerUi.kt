@@ -64,30 +64,30 @@ import kotlin.math.roundToInt
 import kotlin.math.sqrt
 
 internal enum class MixParam(val label: String) {
-    VOCAL_VOLUME("Voice"),
-    MUSIC_VOLUME("Music"),
-    WARMTH("Warmth"),
-    CLARITY("Clarity"),
-    LEVELING("Vocal leveling"),
-    COMPRESSION("Compression"),
-    HIGHPASS("Low cut"),
-    HUM("Hum filter"),
-    REVERB("Reverb"),
-    DELAY("Delay"),
-    DUCKING("Music ducking"),
-    BASS("Music bass"),
-    OUTPUT("Output"),
-    SYNC_OFFSET("Vocal sync"),
+    VOCAL_VOLUME("人声"),
+    MUSIC_VOLUME("音乐"),
+    WARMTH("温暖度"),
+    CLARITY("清晰度"),
+    LEVELING("人声均衡"),
+    COMPRESSION("压缩"),
+    HIGHPASS("低切"),
+    HUM("电流声滤波"),
+    REVERB("混响"),
+    DELAY("延迟"),
+    DUCKING("音乐闪避"),
+    BASS("音乐低音"),
+    OUTPUT("输出"),
+    SYNC_OFFSET("人声同步"),
     AUDIO_OFFSET("Audio/video sync");
 
     val isTiming: Boolean get() = this == SYNC_OFFSET || this == AUDIO_OFFSET
 }
 
 private enum class MixGroup(val label: String, val params: List<MixParam>) {
-    VOICE("Voice", listOf(MixParam.VOCAL_VOLUME, MixParam.WARMTH, MixParam.CLARITY, MixParam.LEVELING, MixParam.COMPRESSION, MixParam.HIGHPASS, MixParam.HUM)),
-    SPACE("Space", listOf(MixParam.REVERB, MixParam.DELAY)),
-    MUSIC("Music", listOf(MixParam.MUSIC_VOLUME, MixParam.DUCKING, MixParam.BASS, MixParam.OUTPUT)),
-    TIMING("Timing", listOf(MixParam.SYNC_OFFSET, MixParam.AUDIO_OFFSET)),
+    VOICE("人声", listOf(MixParam.VOCAL_VOLUME, MixParam.WARMTH, MixParam.CLARITY, MixParam.LEVELING, MixParam.COMPRESSION, MixParam.HIGHPASS, MixParam.HUM)),
+    SPACE("空间感", listOf(MixParam.REVERB, MixParam.DELAY)),
+    MUSIC("音乐", listOf(MixParam.MUSIC_VOLUME, MixParam.DUCKING, MixParam.BASS, MixParam.OUTPUT)),
+    TIMING("时序", listOf(MixParam.SYNC_OFFSET, MixParam.AUDIO_OFFSET)),
 }
 
 private val BASIC_PARAMS = listOf(
@@ -137,7 +137,7 @@ private fun MixSettings.withParam(p: MixParam, v: Float): MixSettings = when (p)
 private fun displayParam(p: MixParam, v: Float): String = when (p) {
     MixParam.VOCAL_VOLUME -> voiceLabel(v)
     MixParam.MUSIC_VOLUME, MixParam.OUTPUT -> "${(v * 100f).roundToInt()}%"
-    MixParam.HIGHPASS, MixParam.HUM -> if (v > 0.5f) "${v.roundToInt()} Hz" else "Off"
+    MixParam.HIGHPASS, MixParam.HUM -> if (v > 0.5f) "${v.roundToInt()} Hz" else "关"
     MixParam.SYNC_OFFSET, MixParam.AUDIO_OFFSET -> {
         val ms = v.roundToInt()
         "${if (ms > 0) "+" else ""}$ms ms"
@@ -237,7 +237,7 @@ internal fun PreRecordAudioSection(
             OutlinedButton(
                 onClick = {
                     if (!hasMicPermission) {
-                        feedback = "Grant microphone permission first."
+                        feedback = "请先授予麦克风权限。"
                         return@OutlinedButton
                     }
                     feedback = ""
@@ -246,7 +246,7 @@ internal fun PreRecordAudioSection(
                 enabled = !isRecording,
                 modifier = Modifier.fillMaxWidth(),
             ) {
-                Text(if (checking) "Cancel check" else "✦ Smart Sound Check · 5s")
+                Text(if (checking) "取消检测" else "✦ 智能声音检测 · 5 秒")
             }
             if (feedback.isNotEmpty()) {
                 Text(
@@ -264,7 +264,7 @@ internal fun PreRecordAudioSection(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Hear my voice", style = MaterialTheme.typography.bodyMedium)
+                    Text("听我的声音", style = MaterialTheme.typography.bodyMedium)
                     Text(
                         "Live headphone monitoring with selected style",
                         style = MaterialTheme.typography.bodySmall,
@@ -275,7 +275,7 @@ internal fun PreRecordAudioSection(
                     checked = monitorEnabled,
                     onCheckedChange = {
                         if (hasMicPermission) onMonitorChange(it)
-                        else feedback = "Grant microphone permission first."
+                        else feedback = "请先授予麦克风权限。"
                     },
                 )
             }
@@ -361,7 +361,7 @@ internal fun StemWaveformTimeline(
                         strokeWidth = 1f,
                     )
                     drawLane(voiceWave, halfH * 0.5f, Pink.copy(alpha = 0.85f), mix.syncOffsetMs + mix.audioOffsetMs)
-                    drawLane(musicWave, halfH * 1.5f, Color(0xFF8B5CF6).copy(alpha = 0.75f), mix.audioOffsetMs)
+                    drawLane(musicWave, halfH * 1.5f, Color(0xFF7C7C7C).copy(alpha = 0.75f), mix.audioOffsetMs)
 
                     // Playhead
                     val px = progress * w
@@ -382,7 +382,7 @@ internal fun StemWaveformTimeline(
                 IconButton(onClick = onTogglePlay, enabled = enabled) {
                     Icon(
                         if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                        contentDescription = if (playing) "Pause preview" else "Play preview",
+                        contentDescription = if (playing) "暂停预览" else "播放预览",
                         tint = Color.White,
                     )
                 }
@@ -412,7 +412,7 @@ internal fun StemWaveformTimeline(
                     onClick = onToggleLoop,
                     enabled = enabled,
                     leadingIcon = { Icon(Icons.Default.Repeat, null, modifier = Modifier.size(16.dp)) },
-                    label = { Text("Loop take", fontSize = 12.sp) },
+                    label = { Text("循环播放这一条", fontSize = 12.sp) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = Pink.copy(alpha = 0.25f),
                         selectedLabelColor = Color.White,
@@ -461,7 +461,7 @@ internal fun StudioMixerPanel(
     fun applySmartMix() {
         val a = analysis
         if (a == null) {
-            message = "Analyzing tracks…"
+            message = "正在分析音轨…"
             return
         }
         if (style != VocalStyle.Raw && a.voice.active <= -50f) {
@@ -504,7 +504,7 @@ internal fun StudioMixerPanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    if (room) "Speaker mix" else "Headphone mix",
+                    if (room) "扬声器混音" else "耳机混音",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.Bold,
                 )
@@ -512,7 +512,7 @@ internal fun StudioMixerPanel(
                     selected = original,
                     onClick = onToggleCompare,
                     enabled = enabled,
-                    label = { Text(if (original) "Return to mix" else "Compare original", fontSize = 12.sp) },
+                    label = { Text(if (original) "返回混音" else "对比原始", fontSize = 12.sp) },
                     colors = FilterChipDefaults.filterChipColors(
                         selectedContainerColor = Pink.copy(alpha = 0.25f),
                         selectedLabelColor = Color.White,
@@ -538,13 +538,13 @@ internal fun StudioMixerPanel(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("✦ Smart Mix", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                        Text("✦ 智能混音", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Button(
                             onClick = { applySmartMix() },
                             enabled = enabled && analysis != null,
                             colors = ButtonDefaults.buttonColors(containerColor = Pink),
                         ) {
-                            Text(if (analysis == null) "Analyzing…" else "Apply", color = Color.White, fontSize = 12.sp)
+                            Text(if (analysis == null) "正在分析…" else "应用", color = Color.White, fontSize = 12.sp)
                         }
                     }
 
@@ -574,7 +574,7 @@ internal fun StudioMixerPanel(
 
                     if (changes.isNotEmpty()) {
                         Text(
-                            if (showChanges) "Hide changes ▲" else "What changed? (${changes.size}) ▼",
+                            if (showChanges) "隐藏改动 ▲" else "What changed? (${changes.size}) ▼",
                             style = MaterialTheme.typography.labelMedium,
                             color = Pink,
                             modifier = Modifier.clickable { showChanges = !showChanges },
@@ -610,14 +610,14 @@ internal fun StudioMixerPanel(
                 FilterChip(
                     selected = !advanced,
                     onClick = { advanced = false },
-                    label = { Text("Basic") },
+                    label = { Text("基础") },
                     modifier = Modifier.weight(1f),
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Pink.copy(alpha = 0.25f), selectedLabelColor = Color.White),
                 )
                 FilterChip(
                     selected = advanced,
                     onClick = { advanced = true },
-                    label = { Text("Advanced") },
+                    label = { Text("高级") },
                     modifier = Modifier.weight(1f),
                     colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Pink.copy(alpha = 0.25f), selectedLabelColor = Color.White),
                 )
@@ -684,7 +684,7 @@ internal fun StudioMixerPanel(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 Text(
-                    if (locked.isNotEmpty()) "${locked.size} locked" else "Original tracks kept",
+                    if (locked.isNotEmpty()) "${locked.size} locked" else "已保留原始音轨",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.weight(1f),
@@ -697,10 +697,10 @@ internal fun StudioMixerPanel(
                             onMixChange(prev.copy(syncOffsetMs = sync, audioOffsetMs = mix.audioOffsetMs))
                             before = null
                             changes = emptyList()
-                            message = "Smart Mix undone."
+                            message = "已撤销智能混音。"
                         },
                         enabled = enabled,
-                    ) { Text("Undo mix", fontSize = 12.sp) }
+                    ) { Text("撤销混音", fontSize = 12.sp) }
                 }
                 OutlinedButton(
                     onClick = {
@@ -708,13 +708,13 @@ internal fun StudioMixerPanel(
                         before = null
                         changes = emptyList()
                         style = VocalStyle.Raw
-                        message = "Reset to original."
+                        message = "已重置为原始。"
                         timing?.voice = null
                         timing?.picture = null
                         onMixChange(VocalStyle.Raw.preset(take.listeningMode).copy(curves = analysis?.curves))
                     },
                     enabled = enabled,
-                ) { Text("Reset all", fontSize = 12.sp) }
+                ) { Text("全部重置", fontSize = 12.sp) }
             }
         }
     }
@@ -759,7 +759,7 @@ private fun ParamControlRow(
                         selected = value.roundToInt() == hz.roundToInt(),
                         onClick = { onValueChange(hz) },
                         enabled = enabled,
-                        label = { Text(if (hz == 0f) "Off" else "${hz.roundToInt()} Hz", fontSize = 12.sp) },
+                        label = { Text(if (hz == 0f) "关" else "${hz.roundToInt()} Hz", fontSize = 12.sp) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = Pink.copy(alpha = 0.25f),
                             selectedLabelColor = Color.White,
@@ -804,7 +804,7 @@ private fun ParamControlRow(
                             },
                             enabled = enabled,
                         ) {
-                            Text(if (step == 0) "Reset" else "${if (step > 0) "+" else ""}$step ms", fontSize = 12.sp)
+                            Text(if (step == 0) "重置" else "${if (step > 0) "+" else ""}$step ms", fontSize = 12.sp)
                         }
                     }
                 }

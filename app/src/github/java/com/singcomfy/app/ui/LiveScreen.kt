@@ -125,7 +125,7 @@ private fun PowerButton(running: Boolean, onClick: () -> Unit) {
         }
         Box(
             Modifier.size(140.dp).clip(CircleShape)
-                .background(if (running) Brush.linearGradient(listOf(Pink, Violet)) else Brush.linearGradient(listOf(Surface2, Color(0xFF2E2642))))
+                .background(if (running) Brush.linearGradient(listOf(Pink, Violet)) else Brush.linearGradient(listOf(Surface2, Color(0xFF2C2C2C))))
                 .border(2.dp, if (running) Color.White.copy(alpha = 0.6f) else Pink.copy(alpha = 0.5f), CircleShape)
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center
@@ -174,7 +174,7 @@ fun LiveScreen(onClose: () -> Unit = {}) {
         // ---- Header
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onClose) {
-                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
+                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "返回")
             }
             Column(Modifier.weight(1f)) {
                 Text("Live FX", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Black, color = Pink)
@@ -200,7 +200,7 @@ fun LiveScreen(onClose: () -> Unit = {}) {
                     else -> "Tap to start, then play music in any app"
                 },
                 fontWeight = FontWeight.Bold, textAlign = TextAlign.Center,
-                color = if (status.startsWith("Error") && !running) Color(0xFFFF6B6B) else MaterialTheme.colorScheme.onSurface
+                color = if (status.startsWith("Error") && !running) Color(0xFF979797) else MaterialTheme.colorScheme.onSurface
             )
             if (running) {
                 Text(
@@ -280,14 +280,14 @@ fun LiveScreen(onClose: () -> Unit = {}) {
 
         // ---- Advanced
         Row(Modifier.fillMaxWidth().clickable { advanced = !advanced }.padding(vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("Advanced", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
+            Text("高级", fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f))
             Icon(if (advanced) Icons.Default.ExpandLess else Icons.Default.ExpandMore, null)
         }
         AnimatedVisibility(advanced) {
             Column {
                 Text("Output channel", style = MaterialTheme.typography.bodyMedium)
                 Row(Modifier.horizontalScroll(rememberScrollState()).padding(vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf<Pair<String, OutputRoute?>>("Auto" to null, "Accessibility" to OutputRoute.ACCESSIBILITY, "Alarm" to OutputRoute.ALARM, "Media" to OutputRoute.MEDIA).forEach { (label, r) ->
+                    listOf<Pair<String, OutputRoute?>>("Auto" to null, "Accessibility" to OutputRoute.ACCESSIBILITY, "Alarm" to OutputRoute.ALARM, "媒体" to OutputRoute.MEDIA).forEach { (label, r) ->
                         FilterChip(selected = forced == r, onClick = { forced = r; LiveFxPrefs.setForcedRoute(ctx, r) }, label = { Text(label) },
                             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Pink.copy(alpha = 0.25f)))
                     }

@@ -108,9 +108,9 @@ data class MediaFile(
 )
 
 private enum class LibrarySort(val label: String) {
-    RECENT("Newest"),
+    RECENT("最新"),
     TITLE("A–Z"),
-    DURATION("Longest"),
+    DURATION("最长"),
 }
 
 private data class LibrarySnapshot(val video: Boolean, val accessGen: Int, val items: List<MediaFile>)
@@ -140,19 +140,19 @@ private fun queryMediaStore(context: Context, video: Boolean): List<MediaFile> {
     context.contentResolver.query(collection, proj, sel, null, "${MediaStore.MediaColumns.DATE_ADDED} DESC")?.use { c ->
         while (c.moveToNext()) {
             val id = c.getLong(0)
-            val rawTitle = c.getString(1) ?: "Unknown"
+            val rawTitle = c.getString(1) ?: "未知"
             val title = if (video) rawTitle.substringBeforeLast('.').ifBlank { rawTitle } else rawTitle
             val durationMs = c.getLong(2).coerceAtLeast(0L)
             val subtitle: String
             val folder: String
             val dateAdded: Long
             if (video) {
-                folder = c.getString(3)?.takeIf { it.isNotBlank() } ?: "Videos"
+                folder = c.getString(3)?.takeIf { it.isNotBlank() } ?: "视频"
                 subtitle = folder
                 dateAdded = c.getLong(4)
             } else {
                 subtitle = c.getString(3)?.takeIf { it.isNotBlank() && it != "<unknown>" } ?: ""
-                folder = c.getString(4)?.takeIf { it.isNotBlank() } ?: "Music"
+                folder = c.getString(4)?.takeIf { it.isNotBlank() } ?: "音乐"
                 dateAdded = c.getLong(5)
             }
             out += MediaFile(
@@ -259,7 +259,7 @@ fun LibraryScreen(
                 }
             }.getOrNull()?.substringBeforeLast('.')?.ifBlank { null }
                 ?: uri.lastPathSegment?.substringAfterLast('/')?.substringBeforeLast('.')
-                ?: "File"
+                ?: "文件"
             SongMemoryStore.addRecentLocalFile(ctx, uri.toString(), displayName, isVid)
             PlayerHolder.playLocal(ctx, listOf(LocalItem(uri, displayName, isVideo = isVid)), 0)
             onPlay()
@@ -350,9 +350,9 @@ fun LibraryScreen(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Library", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = Pink)
+                Text("曲库", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Black, color = Pink)
                 Text(
-                    "Local songs & videos · Key, Vocal & Record",
+                    "本地歌曲与视频 · 变调、人声与录制",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     maxLines = 1,
@@ -372,12 +372,12 @@ fun LibraryScreen(
                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Icon(Icons.Default.FolderOpen, null, tint = Pink, modifier = Modifier.size(16.dp))
-                    Text("Open", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                    Text("打开", fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
             Box {
                 IconButton(onClick = { showSortMenu = true }, modifier = Modifier.size(38.dp)) {
-                    Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "Sort")
+                    Icon(Icons.AutoMirrored.Filled.Sort, contentDescription = "排序")
                 }
                 DropdownMenu(expanded = showSortMenu, onDismissRequest = { showSortMenu = false }) {
                     LibrarySort.entries.forEach { s ->
@@ -399,12 +399,12 @@ fun LibraryScreen(
             }
             Box {
                 IconButton(onClick = { showOverflowMenu = true }, modifier = Modifier.size(38.dp)) {
-                    Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                    Icon(Icons.Default.MoreVert, contentDescription = "更多选项")
                 }
                 DropdownMenu(expanded = showOverflowMenu, onDismissRequest = { showOverflowMenu = false }) {
                     DropdownMenuItem(
                         leadingIcon = { Icon(Icons.Default.Link, null, modifier = Modifier.size(18.dp)) },
-                        text = { Text("Open HTTPS media link") },
+                        text = { Text("打开 HTTPS 媒体链接") },
                         onClick = {
                             showOverflowMenu = false
                             showLink = true
@@ -414,7 +414,7 @@ fun LibraryScreen(
                         HorizontalDivider()
                         DropdownMenuItem(
                             leadingIcon = { Icon(Icons.Default.GraphicEq, null, tint = Pink, modifier = Modifier.size(18.dp)) },
-                            text = { Text("Live FX (other apps)") },
+                            text = { Text("实时效果（其他应用）") },
                             onClick = {
                                 showOverflowMenu = false
                                 onGoLive()
@@ -438,7 +438,7 @@ fun LibraryScreen(
                     },
                     shape = SegmentedButtonDefaults.itemShape(0, 2),
                     colors = SegmentedButtonDefaults.colors(activeContainerColor = Pink.copy(alpha = 0.25f)),
-                ) { Text("Music") }
+                ) { Text("音乐") }
                 SegmentedButton(
                     selected = video,
                     onClick = {
@@ -449,7 +449,7 @@ fun LibraryScreen(
                     },
                     shape = SegmentedButtonDefaults.itemShape(1, 2),
                     colors = SegmentedButtonDefaults.colors(activeContainerColor = Pink.copy(alpha = 0.25f)),
-                ) { Text("Videos") }
+                ) { Text("视频") }
             }
         } else {
             Text(
@@ -469,11 +469,11 @@ fun LibraryScreen(
             trailingIcon = {
                 if (filter.isNotEmpty()) {
                     IconButton(onClick = { filter = "" }) {
-                        Icon(Icons.Default.Close, contentDescription = "Clear", modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Close, contentDescription = "清除", modifier = Modifier.size(18.dp))
                     }
                 }
             },
-            placeholder = { Text("Search title, artist, or folder") },
+            placeholder = { Text("搜索歌名、歌手或文件夹") },
             modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp),
         )
 
@@ -514,8 +514,8 @@ fun LibraryScreen(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Surface2).padding(horizontal = 12.dp, vertical = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Showing selected videos", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
-                TextButton(onClick = { permLauncher.launch(videoPermissions()) }) { Text("Manage") }
+                Text("正在显示所选视频", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.weight(1f))
+                TextButton(onClick = { permLauncher.launch(videoPermissions()) }) { Text("管理") }
             }
             Spacer(Modifier.height(4.dp))
         }
@@ -523,7 +523,7 @@ fun LibraryScreen(
         // ---- Persisted SAF / Opened files strip
         if (recentFiles.isNotEmpty() && filter.isBlank() && selectedFolder == null) {
             Text(
-                "OPENED FILES",
+                "已打开的文件",
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 letterSpacing = 1.1.sp,
@@ -564,7 +564,7 @@ fun LibraryScreen(
                                 Text(rec.title, maxLines = 1, overflow = TextOverflow.Ellipsis, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
                                 Text(
                                     buildString {
-                                        append(if (rec.isVideo) "Video" else "Audio")
+                                        append(if (rec.isVideo) "视频" else "音频")
                                         if (mem != null && abs(mem.pitchSemitones) >= 0.01f) {
                                             append(" · ${formatSemis(mem.pitchSemitones)}")
                                         }
@@ -576,7 +576,7 @@ fun LibraryScreen(
                             }
                             Icon(
                                 Icons.Default.Close,
-                                contentDescription = "Remove recent",
+                                contentDescription = "移除最近记录",
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier
                                     .size(16.dp)
@@ -597,7 +597,7 @@ fun LibraryScreen(
                 )
                 Spacer(Modifier.height(10.dp))
                 Button(onClick = { permLauncher.launch(if (video) videoPermissions() else audioPermissions()) }) {
-                    Text("Allow access")
+                    Text("允许访问")
                 }
             }
         } else if (loading && currentSnap == null) {
@@ -608,14 +608,14 @@ fun LibraryScreen(
             Column(Modifier.fillMaxWidth().padding(28.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
                     if (validItems.isEmpty()) "No ${if (video) "videos" else "music"} found on this device."
-                    else "No matches for your filter.",
+                    else "没有符合筛选的结果。",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Spacer(Modifier.height(10.dp))
                 OutlinedButton(onClick = { openDoc.launch(arrayOf("audio/*", "video/*")) }) {
                     Icon(Icons.Default.FolderOpen, null, Modifier.size(18.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Open a file manually")
+                    Text("手动打开文件")
                 }
             }
         } else {
@@ -644,7 +644,7 @@ fun LibraryScreen(
         var url by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showLink = false },
-            title = { Text("Open a link") },
+            title = { Text("打开链接") },
             text = {
                 Column {
                     Text(
@@ -671,9 +671,9 @@ fun LibraryScreen(
                         }
                         onOpenLink(u)
                     }
-                }) { Text("Open") }
+                }) { Text("打开") }
             },
-            dismissButton = { TextButton(onClick = { showLink = false }) { Text("Cancel") } },
+            dismissButton = { TextButton(onClick = { showLink = false }) { Text("取消") } },
         )
     }
 }
@@ -690,8 +690,8 @@ internal fun MediaThumbBox(
             .clip(RoundedCornerShape(10.dp))
             .background(
                 Brush.linearGradient(
-                    if (isVideo) listOf(Color(0xFF2D1F4B), Color(0xFF1D1533))
-                    else listOf(Color(0xFF3A1835), Color(0xFF1E1731)),
+                    if (isVideo) listOf(Color(0xFF282828), Color(0xFF1B1B1B))
+                    else listOf(Color(0xFF252525), Color(0xFF1C1C1C)),
                 ),
             ),
         contentAlignment = Alignment.Center,

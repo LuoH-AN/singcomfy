@@ -20,22 +20,22 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-internal val SetupMuted = Color(0xFFBAB7C4)
-internal val SetupAccent = Color(0xFFFF5599)
-private val Control = Color(0xFF292830)
+internal val SetupMuted = Color(0xFFB9B9B9)
+internal val SetupAccent = Color(0xFF909090)
+private val Control = Color(0xFF292929)
 private val ControlShape = RoundedCornerShape(15.dp)
 
 private enum class ProfileIcon(val label: String, val image: ImageVector) {
-    Headphones("Headphones", Icons.Rounded.Headphones),
-    Earbuds("Earbuds", Icons.Rounded.Earbuds),
-    Speaker("Speaker", Icons.Rounded.Speaker),
-    Phone("Phone", Icons.Rounded.PhoneAndroid),
-    Microphone("Microphone", Icons.Rounded.Mic),
-    Home("Home", Icons.Rounded.Home),
-    Studio("Studio", Icons.Rounded.GraphicEq),
-    Music("Music", Icons.Rounded.MusicNote),
-    Heart("Heart", Icons.Rounded.Favorite),
-    Star("Star", Icons.Rounded.Star),
+    Headphones("耳机", Icons.Rounded.Headphones),
+    Earbuds("耳塞", Icons.Rounded.Earbuds),
+    Speaker("扬声器", Icons.Rounded.Speaker),
+    Phone("手机", Icons.Rounded.PhoneAndroid),
+    Microphone("麦克风", Icons.Rounded.Mic),
+    Home("首页", Icons.Rounded.Home),
+    Studio("录音棚", Icons.Rounded.GraphicEq),
+    Music("音乐", Icons.Rounded.MusicNote),
+    Heart("爱心", Icons.Rounded.Favorite),
+    Star("星星", Icons.Rounded.Star),
 }
 
 private fun ListeningMode.symbol() =
@@ -48,7 +48,7 @@ internal fun ProfileButton(profile: DeviceProfile?, mode: ListeningMode, first: 
     modifier: Modifier = Modifier, open: () -> Unit) {
     Box(modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = open)
         .semantics {
-            contentDescription = "Device profile · " + (profile?.name ?: "No profile selected")
+            contentDescription = "Device profile · " + (profile?.name ?: "未选择配置")
             stateDescription = mode.label + if (first) " · Device setup available" else ""
         }, contentAlignment = Alignment.Center) {
         Box(Modifier.size(44.dp).background(Color(0x55000000), CircleShape)
@@ -64,7 +64,7 @@ internal fun ProfileButton(profile: DeviceProfile?, mode: ListeningMode, first: 
 @Composable
 internal fun SetupSheet(close: () -> Unit, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(onDismissRequest = close, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = Color(0xFF17161D), contentColor = Color.White,
+        containerColor = Color(0xFF171717), contentColor = Color.White,
         scrimColor = Color.Black.copy(alpha = .65f), dragHandle = null, content = content)
 }
 
@@ -77,16 +77,16 @@ internal fun SetupPanel(close: () -> Unit, step: Int = 0, total: Int = 0,
                 .padding(start = 22.dp, end = 22.dp, top = 8.dp, bottom = 20.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Text(if (total > 0) "Device setup  ·  $step of $total" else "Recorder",
+                    Text(if (total > 0) "Device setup  ·  $step of $total" else "录制",
                         Modifier.weight(1f), color = SetupMuted, style = MaterialTheme.typography.labelLarge)
                     IconButton(close, modifier = Modifier.offset(x = 12.dp)) {
-                        Icon(Icons.Rounded.Close, "Close", tint = SetupMuted, modifier = Modifier.size(21.dp))
+                        Icon(Icons.Rounded.Close, "关闭", tint = SetupMuted, modifier = Modifier.size(21.dp))
                     }
                 }
                 if (total > 0) Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     repeat(total) { index ->
                         Box(Modifier.weight(1f).height(3.dp).background(
-                            if (index < step) SetupAccent else Color(0xFF393740), CircleShape))
+                            if (index < step) SetupAccent else Color(0xFF393939), CircleShape))
                     }
                 }
                 content()
@@ -105,12 +105,12 @@ internal fun SetupTitle(title: String, description: String? = null) {
 
 @Composable
 internal fun SetupActions(label: String, action: () -> Unit, enabled: Boolean = true,
-    skipLabel: String = "Skip", skip: (() -> Unit)? = null) {
+    skipLabel: String = "跳过", skip: (() -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         if (skip != null) TextButton(skip) { Text(skipLabel, color = SetupMuted) }
         Button(action, enabled = enabled, shape = ControlShape,
-            colors = ButtonDefaults.buttonColors(containerColor = SetupAccent, contentColor = Color(0xFF240A17)),
+            colors = ButtonDefaults.buttonColors(containerColor = SetupAccent, contentColor = Color(0xFF131313)),
             modifier = Modifier.weight(1f).heightIn(min = 50.dp)) {
             Text(label, fontWeight = FontWeight.Bold)
         }
@@ -123,7 +123,7 @@ internal fun ModeChoice(mode: ListeningMode, select: (ListeningMode) -> Unit) {
         ListeningMode.entries.forEach { m ->
             val active = m == mode
             Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp))
-                .background(if (active) Color(0xFF484652) else Color.Transparent)
+                .background(if (active) Color(0xFF484848) else Color.Transparent)
                 .clickable { select(m) }.semantics { selected = active }.padding(horizontal = 4.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
                 val tint = if (active) Color.White else SetupMuted
@@ -141,7 +141,7 @@ internal fun SetupDetail(icon: ImageVector, label: String, value: String, edit: 
     if (editing && edit != null) {
         OutlinedTextField(value, edit, label = { Text(label) }, singleLine = true, shape = ControlShape,
             modifier = Modifier.fillMaxWidth(), trailingIcon = {
-                IconButton({ editing = false }) { Icon(Icons.Rounded.Check, "Done") }
+                IconButton({ editing = false }) { Icon(Icons.Rounded.Check, "完成") }
             })
     } else {
         val tap = if (edit == null) Modifier else Modifier.clickable { editing = true }
@@ -165,7 +165,7 @@ internal fun ProfileIdentity(profile: DeviceProfile, update: (DeviceProfile) -> 
         IconButton({ picking = !picking }, Modifier.size(54.dp).background(Control, ControlShape)) {
             Icon(icon.image, "Change profile icon · ${icon.label}", tint = SetupAccent, modifier = Modifier.size(28.dp))
         }
-        OutlinedTextField(profile.name, { update(profile.copy(name = it)) }, label = { Text("Profile name") },
+        OutlinedTextField(profile.name, { update(profile.copy(name = it)) }, label = { Text("配置名称") },
             singleLine = true, modifier = Modifier.weight(1f), shape = ControlShape)
     }
     if (picking) {
@@ -183,12 +183,12 @@ internal fun ProfileIdentity(profile: DeviceProfile, update: (DeviceProfile) -> 
         }
     }
     val presets = if (profile.mode == ListeningMode.SPEAKERS) {
-        listOf("Phone speaker" to ProfileIcon.Phone, "Living room" to ProfileIcon.Home, "Studio" to ProfileIcon.Studio)
+        listOf("手机扬声器" to ProfileIcon.Phone, "客厅" to ProfileIcon.Home, "录音棚" to ProfileIcon.Studio)
     } else {
-        listOf("Earbuds" to ProfileIcon.Earbuds, "Headphones" to ProfileIcon.Headphones, "Studio" to ProfileIcon.Studio)
+        listOf("耳塞" to ProfileIcon.Earbuds, "耳机" to ProfileIcon.Headphones, "录音棚" to ProfileIcon.Studio)
     }
     Column {
-        Text("Suggested presets", color = SetupMuted, style = MaterialTheme.typography.labelMedium)
+        Text("推荐预设", color = SetupMuted, style = MaterialTheme.typography.labelMedium)
         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             presets.forEach { (name, symbol) ->
                 FilterChip(profile.name == name && profile.symbol() == symbol,
@@ -214,30 +214,30 @@ internal fun ProfileSelector(store: Profiles, selected: DeviceProfile?, mode: Li
         setup(DeviceProfile(route, mode))
     }
     if (store.invite) {
-        Surface(color = Color(0xEE17161D), contentColor = Color.White, shape = RoundedCornerShape(18.dp)) {
+        Surface(color = Color(0xEE171717), contentColor = Color.White, shape = RoundedCornerShape(18.dp)) {
             Column(Modifier.padding(horizontal = 16.dp, vertical = 10.dp)) {
-                Text("Get better timing for your recordings", fontWeight = FontWeight.SemiBold)
-                Text("Check your mic and camera once, then reuse your timing.",
+                Text("让录制时序更准", fontWeight = FontWeight.SemiBold)
+                Text("检测一次麦克风和相机，之后复用时序。",
                     color = SetupMuted, style = MaterialTheme.typography.bodySmall)
                 Column {
-                    TextButton(::create) { Text("Set up my device", color = SetupAccent) }
-                    TextButton({ error = !store.dismiss() }) { Text("Maybe later", color = SetupMuted) }
+                    TextButton(::create) { Text("设置我的设备", color = SetupAccent) }
+                    TextButton({ error = !store.dismiss() }) { Text("以后再说", color = SetupMuted) }
                 }
-                if (error) Text("Couldn’t save. Try again.")
+                if (error) Text("保存失败，请重试。")
             }
         }
     }
     if (open) SetupPanel({ show(false) }) {
-        SetupTitle("Device profile", "${route.output} · ${route.mic}")
-        if (!first && matches.isEmpty()) Text("New audio setup", color = SetupMuted)
+        SetupTitle("设备配置", "${route.output} · ${route.mic}")
+        if (!first && matches.isEmpty()) Text("新的音频组合", color = SetupMuted)
         for (p in rows.sortedByDescending { it in matches }) {
             val available = p in matches
             val active = selected?.id == p.id
             val hint = when {
-                !available -> "Reconnect to use"
-                active && camera != null && camera !in p.cameras -> "Camera unchecked"
-                active -> "Selected"
-                selected == null && matches.size == 1 -> "Suggested"
+                !available -> "重新连接后使用"
+                active && camera != null && camera !in p.cameras -> "相机未检测"
+                active -> "已选"
+                selected == null && matches.size == 1 -> "推荐"
                 else -> p.route.mic
             }
             Row(Modifier.fillMaxWidth().background(Control, ControlShape).padding(horizontal = 10.dp),
@@ -260,22 +260,22 @@ internal fun ProfileSelector(store: Profiles, selected: DeviceProfile?, mode: Li
                 }
             }
         }
-        SetupActions(if (first) "Create your first profile" else "New profile", ::create)
+        SetupActions(if (first) "创建第一个配置" else "新建配置", ::create)
         HorizontalDivider(color = Control)
-        Text("No profile", fontWeight = FontWeight.SemiBold)
+        Text("无配置", fontWeight = FontWeight.SemiBold)
         ModeChoice(withoutProfile) { withoutProfile = it }
         OutlinedButton({
             error = !store.select(null)
             if (!error) { setMode(withoutProfile); show(false) }
         }, modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp), shape = ControlShape) {
-            Text("Use without a profile", color = Color.White)
+            Text("不使用配置", color = Color.White)
         }
-        if (error) Text("Couldn’t save. Try again.")
+        if (error) Text("保存失败，请重试。")
     }
     removing?.let { p ->
         AlertDialog({ removing = null }, title = { Text("Remove ${p.name}?") },
-            confirmButton = { TextButton({ error = !store.remove(p); removing = null }) { Text("Remove") } },
-            dismissButton = { TextButton({ removing = null }) { Text("Cancel") } })
+            confirmButton = { TextButton({ error = !store.remove(p); removing = null }) { Text("移除") } },
+            dismissButton = { TextButton({ removing = null }) { Text("取消") } })
     }
 }
 
@@ -300,11 +300,11 @@ internal fun RememberTiming(state: ReviewTiming, mix: MixSettings, store: Profil
     val next = state.proposed(mix)
     val stale = p.revision > 0 && p !in store.all
     val create = stale || p.revision == 0
-    val action = if (create) "Create profile" else "Update profile"
+    val action = if (create) "创建配置" else "更新配置"
     var confirm by remember { mutableStateOf(false) }
     var identity by remember(p, confirm) { mutableStateOf(p) }
     var failed by remember { mutableStateOf(false) }
-    Text(if (p.revision == 0) "No profile" else p.name, fontWeight = FontWeight.Bold)
+    Text(if (p.revision == 0) "无配置" else p.name, fontWeight = FontWeight.Bold)
     if (state.setup.changed) {
         Text("Audio device changed. Run a fresh check in Recorder before saving timing.")
         return
@@ -339,7 +339,7 @@ internal fun RememberTiming(state: ReviewTiming, mix: MixSettings, store: Profil
                 state.picture = null
                 confirm = false
             }
-        }, enabled = identity.name.isNotBlank()) { Text(if (failed) "Retry" else "Save profile") }
-        TextButton({ confirm = false }) { Text("Cancel") }
+        }, enabled = identity.name.isNotBlank()) { Text(if (failed) "重试" else "保存配置") }
+        TextButton({ confirm = false }) { Text("取消") }
     }
 }

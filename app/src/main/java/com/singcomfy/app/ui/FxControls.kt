@@ -60,16 +60,16 @@ import com.singcomfy.app.dsp.FxState
 import kotlin.math.abs
 import kotlin.math.roundToInt
 
-val Pink = Color(0xFFFF3D8B)
-val Violet = Color(0xFF8B5CF6)
-val Gold = Color(0xFFFFD23F)
-val Bg = Color(0xFF0E0B16)
-val Surface1 = Color(0xFF1A1526)
-val Surface2 = Color(0xFF241D35)
+val Pink = Color(0xFFF5F5F5)
+val Violet = Color(0xFFBDBDBD)
+val Gold = Color(0xFF8A8A8A)
+val Bg = Color(0xFF0A0A0A)
+val Surface1 = Color(0xFF171717)
+val Surface2 = Color(0xFF222222)
 
 val AppColors: ColorScheme = darkColorScheme(
     primary = Pink,
-    onPrimary = Color.White,
+    onPrimary = Color(0xFF0A0A0A),
     secondary = Violet,
     tertiary = Gold,
     background = Bg,
@@ -77,15 +77,24 @@ val AppColors: ColorScheme = darkColorScheme(
     surfaceVariant = Surface2,
     surfaceContainer = Surface1,
     surfaceContainerHigh = Surface2,
-    surfaceContainerHighest = Color(0xFF2E2642),
-    surfaceContainerLow = Color(0xFF15111F),
-    onSurface = Color(0xFFF2EEF8),
-    onSurfaceVariant = Color(0xFFB7AECB),
-    outline = Color(0xFF4A4060),
+    surfaceContainerHighest = Color(0xFF2C2C2C),
+    surfaceContainerLow = Color(0xFF101010),
+    onSurface = Color(0xFFF5F5F5),
+    onSurfaceVariant = Color(0xFFA3A3A3),
+    outline = Color(0xFF3A3A3A),
 )
 
 @Composable
-fun SingTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = AppColors) {
+fun SingTheme(content: @Composable () -> Unit) = MaterialTheme(
+    colorScheme = AppColors,
+    shapes = androidx.compose.material3.Shapes(
+        extraSmall = RoundedCornerShape(10.dp),
+        small = RoundedCornerShape(14.dp),
+        medium = RoundedCornerShape(20.dp),
+        large = RoundedCornerShape(28.dp),
+        extraLarge = RoundedCornerShape(32.dp),
+    ),
+) {
     androidx.compose.runtime.CompositionLocalProvider(
         androidx.compose.material3.LocalContentColor provides AppColors.onSurface, content = content
     )
@@ -109,24 +118,24 @@ private fun SectionTitle(text: String, trailing: @Composable () -> Unit = {}) {
 fun PitchControl(p: FxParams, compact: Boolean) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         FilledTonalIconButton(onClick = { FxState.update { it.copy(pitchSemitones = (it.pitchSemitones - 1f).coerceAtLeast(-12f)) } }, modifier = Modifier.size(if (compact) 44.dp else 52.dp)) {
-            Icon(Icons.Default.Remove, "Key down")
+            Icon(Icons.Default.Remove, "降调")
         }
         Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(formatSemis(p.pitchSemitones), fontSize = if (compact) 30.sp else 40.sp, fontWeight = FontWeight.Black,
                 color = if (abs(p.pitchSemitones) < 0.01f) MaterialTheme.colorScheme.onSurface else Pink)
-            Text("key (semitones)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("音调（半音）", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         FilledTonalIconButton(onClick = { FxState.update { it.copy(pitchSemitones = (it.pitchSemitones + 1f).coerceAtMost(12f)) } }, modifier = Modifier.size(if (compact) 44.dp else 52.dp)) {
-            Icon(Icons.Default.Add, "Key up")
+            Icon(Icons.Default.Add, "升调")
         }
     }
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
         val pad = PaddingValues(horizontal = 6.dp)
-        TextButton(onClick = { FxState.update { it.copy(pitchSemitones = -5f) } }, contentPadding = pad) { Text("Male −5", fontSize = 12.sp) }
+        TextButton(onClick = { FxState.update { it.copy(pitchSemitones = -5f) } }, contentPadding = pad) { Text("男声 −5", fontSize = 12.sp) }
         TextButton(onClick = { FxState.update { it.copy(pitchSemitones = (it.pitchSemitones - 0.5f).coerceAtLeast(-12f)) } }, contentPadding = pad) { Text("−½", fontSize = 12.sp) }
-        TextButton(onClick = { FxState.update { it.copy(pitchSemitones = 0f) } }, contentPadding = pad) { Text("Orig", fontSize = 12.sp) }
+        TextButton(onClick = { FxState.update { it.copy(pitchSemitones = 0f) } }, contentPadding = pad) { Text("原调", fontSize = 12.sp) }
         TextButton(onClick = { FxState.update { it.copy(pitchSemitones = (it.pitchSemitones + 0.5f).coerceAtMost(12f)) } }, contentPadding = pad) { Text("+½", fontSize = 12.sp) }
-        TextButton(onClick = { FxState.update { it.copy(pitchSemitones = 5f) } }, contentPadding = pad) { Text("Female +5", fontSize = 12.sp) }
+        TextButton(onClick = { FxState.update { it.copy(pitchSemitones = 5f) } }, contentPadding = pad) { Text("女声 +5", fontSize = 12.sp) }
     }
 }
 
@@ -139,7 +148,7 @@ private fun LabeledSlider(
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(label, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
             Text(display, style = MaterialTheme.typography.bodyMedium, color = Pink, fontWeight = FontWeight.Bold)
-            if (onReset != null) TextButton(onClick = onReset, modifier = Modifier.height(32.dp)) { Text("Reset", fontSize = 12.sp) }
+            if (onReset != null) TextButton(onClick = onReset, modifier = Modifier.height(32.dp)) { Text("重置", fontSize = 12.sp) }
         }
         Slider(value = value, onValueChange = onChange, valueRange = range, steps = steps,
             colors = SliderDefaults.colors(thumbColor = Pink, activeTrackColor = Pink, inactiveTrackColor = Surface2),
@@ -186,7 +195,7 @@ fun VerticalSlider(value: Float, min: Float, max: Float, onChange: (Float) -> Un
 
 @Composable
 fun EqSection(p: FxParams, compact: Boolean) {
-    SectionTitle("Equalizer") {
+    SectionTitle("均衡器") {
         Switch(checked = p.eqEnabled, onCheckedChange = { on -> FxState.update { it.copy(eqEnabled = on) } })
     }
     Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -225,14 +234,14 @@ fun FxPanel(p: FxParams, compact: Boolean = false, showTempo: Boolean = true) {
         PitchControl(p, compact)
 
         if (showTempo) {
-            LabeledSlider("Speed", p.tempo, 0.5f..1.5f, "${(p.tempo * 100).roundToInt()}%",
+            LabeledSlider("速度", p.tempo, 0.5f..1.5f, "${(p.tempo * 100).roundToInt()}%",
                 onReset = { FxState.update { it.copy(tempo = 1f) } }) { v ->
                 FxState.update { it.copy(tempo = (v * 20).roundToInt() / 20f) }
             }
         }
 
-        SectionTitle("Vocal remover")
-        LabeledSlider("Reduce vocals", p.vocalRemoval, 0f..1f, if (p.vocalRemoval < 0.01f) "Off" else "${(p.vocalRemoval * 100).roundToInt()}%") { v ->
+        SectionTitle("人声消除")
+        LabeledSlider("削弱人声", p.vocalRemoval, 0f..1f, if (p.vocalRemoval < 0.01f) "关" else "${(p.vocalRemoval * 100).roundToInt()}%") { v ->
             FxState.update { it.copy(vocalRemoval = v) }
         }
         if (!compact) Text(
@@ -242,16 +251,16 @@ fun FxPanel(p: FxParams, compact: Boolean = false, showTempo: Boolean = true) {
 
         EqSection(p, compact)
 
-        SectionTitle("Output")
-        LabeledSlider("Boost", p.gainDb, -6f..12f, "${if (p.gainDb > 0) "+" else ""}${p.gainDb.roundToInt()} dB",
+        SectionTitle("输出")
+        LabeledSlider("增强", p.gainDb, -6f..12f, "${if (p.gainDb > 0) "+" else ""}${p.gainDb.roundToInt()} dB",
             onReset = { FxState.update { it.copy(gainDb = 0f) } }) { v -> FxState.update { it.copy(gainDb = v.roundToInt().toFloat()) } }
         if (!compact) {
-            LabeledSlider("Balance", p.balance, -1f..1f,
-                when { p.balance < -0.02f -> "L ${(-p.balance * 100).roundToInt()}"; p.balance > 0.02f -> "R ${(p.balance * 100).roundToInt()}"; else -> "Center" },
+            LabeledSlider("平衡", p.balance, -1f..1f,
+                when { p.balance < -0.02f -> "L ${(-p.balance * 100).roundToInt()}"; p.balance > 0.02f -> "R ${(p.balance * 100).roundToInt()}"; else -> "居中" },
                 onReset = { FxState.update { it.copy(balance = 0f) } }) { v -> FxState.update { it.copy(balance = v) } }
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            TextButton(onClick = { FxState.resetAll() }) { Text("Reset all effects") }
+            TextButton(onClick = { FxState.resetAll() }) { Text("重置全部效果") }
         }
     }
 }
@@ -266,14 +275,14 @@ fun Pill(text: String, color: Color = Pink) {
 @Composable
 fun Dot(color: Color) = Box(Modifier.size(8.dp).clip(CircleShape).background(color))
 
-val RecordRed = Color(0xFFEF4444)
+val RecordRed = Color(0xFF777777)
 
 /** High-contrast Record CTA pill shared across Sing, Player, MiniPlayer, and Songbook. */
 @Composable
 fun RecordPillButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    label: String = "Rec",
+    label: String = "录制",
     compact: Boolean = false,
 ) {
     Row(

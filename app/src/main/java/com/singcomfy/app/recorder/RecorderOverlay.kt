@@ -325,7 +325,7 @@ fun RecorderOverlay(
         } catch (cancel: kotlinx.coroutines.CancellationException) {
             throw cancel
         } catch (error: Exception) {
-            android.util.Log.e("CameraStudio", "Camera effect failed", error)
+            android.util.Log.e("CameraStudio", "相机效果失败", error)
             processed = null
             latestCameraBmp.set(null)
             cameraError = "Camera effect unavailable. Change the effect or reset camera effects."
@@ -557,7 +557,7 @@ fun RecorderOverlay(
                 if (take != null) {
                     recordedTake = take.copy(setup = snapshot)
                 } else {
-                    Toast.makeText(ctx, "Recording was too short or failed to encode.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, "录制太短或编码失败。", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -600,11 +600,11 @@ fun RecorderOverlay(
         return
     }
 
-    // Unified Option A ("Reels Native") Split View Recording Stage
+    // Unified Option A ("竖屏原生") Split View Recording Stage
     Box(
         Modifier
             .fillMaxSize()
-            .background(Color(0xFF09080E))
+            .background(Color(0xFF090909))
             .safeDrawingPadding(),
     ) {
         Column(Modifier.fillMaxSize()) {
@@ -643,7 +643,7 @@ fun RecorderOverlay(
                                 .fillMaxSize()
                                 .background(
                                     Brush.verticalGradient(
-                                        listOf(Color(0xFF1A1128), Color(0xFF0E0B16)),
+                                        listOf(Color(0xFF161616), Color(0xFF0D0D0D)),
                                     ),
                                 ),
                             contentAlignment = Alignment.Center,
@@ -667,7 +667,7 @@ fun RecorderOverlay(
                                     Modifier
                                         .size(104.dp)
                                         .clip(RoundedCornerShape(20.dp))
-                                        .background(Brush.linearGradient(listOf(Pink.copy(alpha = 0.7f), Color(0xFF8B5CF6))))
+                                        .background(Brush.linearGradient(listOf(Pink.copy(alpha = 0.7f), Color(0xFF7C7C7C))))
                                         .border(1.5.dp, Pink.copy(alpha = 0.55f), RoundedCornerShape(20.dp)),
                                     contentAlignment = Alignment.Center,
                                 ) {
@@ -689,7 +689,7 @@ fun RecorderOverlay(
                                 }
                                 Spacer(Modifier.height(10.dp))
                                 Text(
-                                    songTitle.ifBlank { "Local Track" },
+                                    songTitle.ifBlank { "本地音轨" },
                                     color = Color.White,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 15.sp,
@@ -710,13 +710,13 @@ fun RecorderOverlay(
                 if (source == RecorderSource.WEB && videoFocusEnabled && !isRecording && countdown == null) {
                     Surface(
                         shape = RoundedCornerShape(99.dp),
-                        color = if (videoFillZoom) Color(0xCC0284C7) else Color(0x99000000),
+                        color = if (videoFillZoom) Color(0xCC656565) else Color(0x99000000),
                         modifier = Modifier
                             .align(Alignment.TopEnd)
                             .padding(12.dp)
                             .border(
                                 1.dp,
-                                if (videoFillZoom) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.22f),
+                                if (videoFillZoom) Color(0xFF9C9C9C) else Color.White.copy(alpha = 0.22f),
                                 RoundedCornerShape(99.dp),
                             )
                             .clickable { videoFillZoom = !videoFillZoom },
@@ -728,12 +728,12 @@ fun RecorderOverlay(
                         ) {
                             Icon(
                                 if (videoFillZoom) Icons.Default.ZoomInMap else Icons.Default.OpenInFull,
-                                if (videoFillZoom) "Fit video" else "Fill zoom",
+                                if (videoFillZoom) "适应视频" else "填充缩放",
                                 tint = Color.White,
                                 modifier = Modifier.size(15.dp),
                             )
                             Text(
-                                if (videoFillZoom) "Fit" else "Fill",
+                                if (videoFillZoom) "适应" else "填充",
                                 color = Color.White,
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Bold,
@@ -754,7 +754,7 @@ fun RecorderOverlay(
                                 listOf(
                                     Pink.copy(alpha = 0.25f),
                                     Pink.copy(alpha = 0.85f),
-                                    Color(0xFF8B5CF6).copy(alpha = 0.35f),
+                                    Color(0xFF7C7C7C).copy(alpha = 0.35f),
                                 ),
                             ),
                         ),
@@ -766,7 +766,7 @@ fun RecorderOverlay(
                 Modifier
                     .fillMaxWidth()
                     .weight(if (cameraFxPanelOpen) 0.52f else 0.56f)
-                    .background(Color(0xFF0C0A14)),
+                    .background(Color(0xFF0C0C0C)),
                 contentAlignment = Alignment.Center,
             ) {
                 if (effectiveCameraOn) {
@@ -799,7 +799,7 @@ fun RecorderOverlay(
                         if (processed == null || cameraError != null) {
                             Surface(
                                 shape = RoundedCornerShape(99.dp),
-                                color = Color(0xCC0C0A14),
+                                color = Color(0xCC0C0C0C),
                                 modifier = Modifier.padding(horizontal = 16.dp),
                             ) {
                                 Text(
@@ -828,11 +828,11 @@ fun RecorderOverlay(
                     }
                     if (!isRecording) Surface(
                         shape = RoundedCornerShape(99.dp),
-                        color = Color(0xAA100E1B),
+                        color = Color(0xAA101010),
                         modifier = Modifier.align(Alignment.TopCenter).padding(top = 14.dp),
                     ) {
                         Text(
-                            if (hasCameraPermission) "Camera off · Audio output ready" else "Audio-only mode",
+                            if (hasCameraPermission) "Camera off · Audio output ready" else "纯音频模式",
                             color = Color.White.copy(alpha = 0.85f),
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Medium,
@@ -844,7 +844,7 @@ fun RecorderOverlay(
                 if (isRecording) {
                     Surface(
                         shape = RoundedCornerShape(99.dp),
-                        color = Color(0xE6DC2626),
+                        color = Color(0xE65C5C5C),
                         modifier = Modifier
                             .align(Alignment.TopCenter)
                             .padding(top = 12.dp),
@@ -881,12 +881,12 @@ fun RecorderOverlay(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
-                            Text("Camera effects", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("相机效果", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                             Button(
                                 onClick = { showCameraFxPanel = false },
                                 colors = ButtonDefaults.buttonColors(containerColor = Pink),
                             ) {
-                                Text("Done", color = Color.White)
+                                Text("完成", color = Color.White)
                             }
                         }
                         Column(
@@ -925,7 +925,7 @@ fun RecorderOverlay(
                     .clickable { onClose() },
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    Icon(Icons.Default.Close, "Close Recorder", tint = Color.White, modifier = Modifier.size(20.dp))
+                    Icon(Icons.Default.Close, "关闭录制", tint = Color.White, modifier = Modifier.size(20.dp))
                 }
             }
         }
@@ -941,7 +941,7 @@ fun RecorderOverlay(
             ) {
                 RailActionButton(
                     icon = if (effectiveCameraOn) Icons.Default.Videocam else Icons.Default.VideocamOff,
-                    label = if (effectiveCameraOn) "Cam" else "Off",
+                    label = if (effectiveCameraOn) "相机" else "关",
                     active = effectiveCameraOn,
                     onClick = {
                         if (!hasCameraPermission) {
@@ -954,13 +954,13 @@ fun RecorderOverlay(
                 if (effectiveCameraOn) {
                     RailActionButton(
                         icon = Icons.Default.Cameraswitch,
-                        label = "Flip",
+                        label = "翻转",
                         active = false,
                         onClick = { useFrontCamera = !useFrontCamera },
                     )
                     RailActionButton(
                         icon = Icons.Default.AutoAwesome,
-                        label = "FX",
+                        label = "效果",
                         active = cameraFx.active,
                         onClick = { showCameraFxPanel = true },
                     )
@@ -968,20 +968,20 @@ fun RecorderOverlay(
                 if (source == RecorderSource.WEB) {
                     RailActionButton(
                         icon = Icons.Default.Language,
-                        label = if (videoFocusEnabled) "Web" else "Focus",
+                        label = if (videoFocusEnabled) "网页" else "对焦",
                         active = !videoFocusEnabled,
                         onClick = { videoFocusEnabled = !videoFocusEnabled },
                     )
                 }
                 RailActionButton(
                     icon = Icons.Default.Timer,
-                    label = if (useCountdown) "3s" else "Off",
+                    label = if (useCountdown) "3s" else "关",
                     active = useCountdown,
                     onClick = { useCountdown = !useCountdown },
                 )
                 RailActionButton(
                     icon = Icons.Default.Tune,
-                    label = "More",
+                    label = "更多",
                     active = false,
                     onClick = { showOptionsSheet = true },
                 )
@@ -995,7 +995,7 @@ fun RecorderOverlay(
                 .fillMaxWidth()
                 .background(
                     Brush.verticalGradient(
-                        listOf(Color.Transparent, Color(0xBB09080E), Color(0xF009080E)),
+                        listOf(Color.Transparent, Color(0xBB090909), Color(0xF0090909)),
                     ),
                 )
                 .padding(top = 24.dp, bottom = 14.dp, start = 20.dp, end = 20.dp),
@@ -1041,7 +1041,7 @@ fun RecorderOverlay(
                                 },
                         ) {
                             Box(contentAlignment = Alignment.Center) {
-                                Icon(Icons.Default.Replay, "Restart track", tint = Color.White, modifier = Modifier.size(17.dp))
+                                Icon(Icons.Default.Replay, "重播音轨", tint = Color.White, modifier = Modifier.size(17.dp))
                             }
                         }
                         Text(formatElapsed(displayPos), color = Color.White.copy(alpha = 0.85f), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
@@ -1080,7 +1080,7 @@ fun RecorderOverlay(
                         Box(contentAlignment = Alignment.Center) {
                             Icon(
                                 if (mediaPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                "Play or Pause Song",
+                                "播放/暂停",
                                 tint = Color.White,
                                 modifier = Modifier.size(24.dp),
                             )
@@ -1100,12 +1100,12 @@ fun RecorderOverlay(
                             .size(74.dp)
                             .clip(CircleShape)
                             .background(
-                                if (isRecording) Color(0xFFEF4444).copy(alpha = pulseAlpha * 0.45f)
+                                if (isRecording) Color(0xFF777777).copy(alpha = pulseAlpha * 0.45f)
                                 else Color.White.copy(alpha = 0.08f),
                             )
                             .border(
                                 width = 3.5.dp,
-                                color = if (isRecording) Color(0xFFEF4444) else Color.White,
+                                color = if (isRecording) Color(0xFF777777) else Color.White,
                                 shape = CircleShape,
                             )
                             .clickable(enabled = !isFinishing && countdown == null &&
@@ -1139,14 +1139,14 @@ fun RecorderOverlay(
                                 Modifier
                                     .size(26.dp)
                                     .clip(RoundedCornerShape(6.dp))
-                                    .background(Color(0xFFEF4444)),
+                                    .background(Color(0xFF777777)),
                             )
                         } else {
                             Box(
                                 Modifier
                                     .size(56.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFFEF4444)),
+                                    .background(Color(0xFF777777)),
                             )
                         }
                     }
@@ -1154,7 +1154,7 @@ fun RecorderOverlay(
 
                 Text(
                     text = when {
-                        isFinishing -> "Preparing Review & Mix…"
+                        isFinishing -> "正在准备回放与混音…"
                         isRecording -> if (listeningMode == ListeningMode.SPEAKERS) "Recording · Speakers Room Mode" else "Recording · Tap stop to mix"
                         effectiveCameraOn -> "Pick Split, Selfie, or Audio after recording"
                         else -> "Audio-only · Pick visualizer or upload media after recording"
@@ -1199,7 +1199,7 @@ fun RecorderOverlay(
                         .padding(horizontal = 20.dp, vertical = 10.dp),
                     verticalArrangement = Arrangement.spacedBy(14.dp),
                 ) {
-                    Text("Recorder Options", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    Text("录制选项", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                     if (effectiveCameraOn) {
                         OutlinedButton(
                             onClick = {
@@ -1222,7 +1222,7 @@ fun RecorderOverlay(
                     }
                     Text(
                         if (listeningMode == ListeningMode.HEADPHONES) {
-                            "Headphones: mixes your isolated vocal + karaoke track with your chosen Vocal Style."
+                            "耳机模式：将分离的人声与卡拉 OK 音轨按所选人声风格混音。"
                         } else {
                             "Speakers / Room: defaults Music to 0% to prevent speaker echo and uses a clean room mix."
                         },
@@ -1247,7 +1247,7 @@ fun RecorderOverlay(
                             val hasHeadphones = VideoRecorderEngine.hasHeadphoneOutputRoute(ctx)
                             val allow = enabled && listeningMode == ListeningMode.HEADPHONES && recordedTake == null && hasHeadphones
                             if (enabled && !hasHeadphones) {
-                                Toast.makeText(ctx, "Connect headphones to use live voice monitoring.", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(ctx, "连接耳机以使用实时人声监听。", Toast.LENGTH_SHORT).show()
                             }
                             monitorVoice = allow
                             engine.monitorStyle = vocalStyle
@@ -1260,7 +1260,7 @@ fun RecorderOverlay(
                     )
 
                     HorizontalDivider(color = Color.White.copy(alpha = 0.08f))
-                    Text("Song Key & EQ", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("歌曲音调与均衡", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
                     val songFx by FxState.params.collectAsState()
                     Surface(shape = RoundedCornerShape(14.dp), color = Surface2) {
                         Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)) {
@@ -1284,7 +1284,7 @@ fun RecorderOverlay(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("3s countdown")
+                        Text("3 秒倒计时")
                         Switch(checked = useCountdown, onCheckedChange = { useCountdown = it })
                     }
 
@@ -1507,7 +1507,7 @@ internal fun RecorderReviewScreen(
         if (isVideo) {
             previewImageBmp = null
             audioConfig = audioConfig.copy(backdropUri = uri, backdropType = BackdropMediaType.VIDEO)
-            backdropLabel = "Video background (loops)"
+            backdropLabel = "视频背景（循环）"
         } else {
             scope.launch(Dispatchers.IO) {
                 val bmp = OutputVideoExporter.decodeScaledImage(ctx, uri, 960)
@@ -1515,9 +1515,9 @@ internal fun RecorderReviewScreen(
                     previewImageBmp = bmp
                     if (bmp != null) {
                         audioConfig = audioConfig.copy(backdropUri = uri, backdropType = BackdropMediaType.IMAGE)
-                        backdropLabel = "Image background"
+                        backdropLabel = "图片背景"
                     } else {
-                        Toast.makeText(ctx, "Could not load selected image.", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(ctx, "无法加载所选图片。", Toast.LENGTH_SHORT).show()
                     }
                 }
             }
@@ -1695,7 +1695,7 @@ internal fun RecorderReviewScreen(
             return
         }
         exporting = true
-        Toast.makeText(ctx, "Saving in background. You can record again.", Toast.LENGTH_SHORT).show()
+        Toast.makeText(ctx, "正在后台保存，你可以继续录制。", Toast.LENGTH_SHORT).show()
         onQueued()
     }
 
@@ -1735,7 +1735,7 @@ internal fun RecorderReviewScreen(
                     if (mix == settings && audioConfig == config) exportedFile = outFile
                     andThen(outFile)
                 } else {
-                    Toast.makeText(ctx, "Could not export MP4.", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, "无法导出 MP4。", Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -1776,8 +1776,8 @@ internal fun RecorderReviewScreen(
         Column(Modifier.fillMaxSize().background(Bg).safeDrawingPadding()
             .padding(horizontal = 18.dp, vertical = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Review timing", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                IconButton(onDone) { Icon(Icons.Default.Close, "Close") }
+                Text("检查时序", Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
+                IconButton(onDone) { Icon(Icons.Default.Close, "关闭") }
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1794,7 +1794,7 @@ internal fun RecorderReviewScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     IconButton(::togglePreview) {
                         Icon(if (playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                            if (playing) "Pause preview" else "Play preview", tint = SetupAccent)
+                            if (playing) "暂停预览" else "播放预览", tint = SetupAccent)
                     }
                     Slider(scrub ?: currentPosMs.toFloat(), { scrub = it }, Modifier.weight(1f),
                         valueRange = 0f..take.durationMs.toFloat(), onValueChangeFinished = {
@@ -1804,17 +1804,17 @@ internal fun RecorderReviewScreen(
                     Text(formatElapsed(scrub?.toLong() ?: currentPosMs), style = MaterialTheme.typography.labelMedium)
                 }
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    FilterChip(loop, { loop = !loop }, { Text("Loop") })
+                    FilterChip(loop, { loop = !loop }, { Text("循环") })
                     if (take.hasCameraVideo) FilterChip(slow, {
                         slow = !slow
                         seekPreview(currentPosMs)
-                    }, { Text(if (slow) "Slow motion · 0.5×" else "Normal speed · 1×") })
+                    }, { Text(if (slow) "慢动作 · 0.5×" else "正常速度 · 1×") })
                 }
                 CheckControls(take, mix, ::updateMix)
             }
             HorizontalDivider(color = Color.White.copy(alpha = .12f))
-            SetupActions("Use timing", { stopPreview(); checkResult(mix) },
-                skipLabel = "Retry", skip = { stopPreview(); onRetake() })
+            SetupActions("使用该时序", { stopPreview(); checkResult(mix) },
+                skipLabel = "重试", skip = { stopPreview(); onRetake() })
         }
         return
     }
@@ -1834,7 +1834,7 @@ internal fun RecorderReviewScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Review & Mix", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                Text("回放与混音", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
                 Text(
                     "${take.songTitle.ifBlank { "SingComfy Cover" }} · ${formatElapsed(take.durationMs)}",
                     style = MaterialTheme.typography.bodySmall,
@@ -1844,7 +1844,7 @@ internal fun RecorderReviewScreen(
                 )
             }
             IconButton(onClick = onDone, enabled = !exporting) {
-                Icon(Icons.Default.Close, "Close")
+                Icon(Icons.Default.Close, "关闭")
             }
         }
 
@@ -1885,7 +1885,7 @@ internal fun RecorderReviewScreen(
                 .aspectRatio(9f / 16f)
                 .clip(RoundedCornerShape(14.dp))
                 .border(1.dp, Color.White.copy(alpha = 0.18f), RoundedCornerShape(14.dp))
-                .background(Color(0xFF0C0A12))
+                .background(Color(0xFF0C0C0C))
                 .clickable(enabled = !exporting) { togglePreview() },
             contentAlignment = Alignment.Center,
         ) {
@@ -1936,10 +1936,10 @@ internal fun RecorderReviewScreen(
             }
 
             if (!playing) {
-                Surface(shape = CircleShape, color = Color(0xAA0C0A12)) {
+                Surface(shape = CircleShape, color = Color(0xAA0C0C0C)) {
                     Icon(
                         Icons.Default.PlayArrow,
-                        "Play preview",
+                        "播放预览",
                         tint = Color.White,
                         modifier = Modifier.padding(12.dp).size(32.dp),
                     )
@@ -1951,7 +1951,7 @@ internal fun RecorderReviewScreen(
         if (checkResult == null && outputLayout == RecorderLayout.VISUALIZER) {
             Surface(shape = RoundedCornerShape(14.dp), color = Surface1) {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Audio Output Style", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    Text("音频输出风格", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
 
                     // Image or Video Upload row
                     Row(
@@ -1978,7 +1978,7 @@ internal fun RecorderReviewScreen(
                                 },
                                 enabled = !exporting,
                             ) {
-                                Text("Clear")
+                                Text("清除")
                             }
                         }
                     }
@@ -2026,7 +2026,7 @@ internal fun RecorderReviewScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        Text("Show song title", style = MaterialTheme.typography.bodySmall)
+                        Text("显示歌名", style = MaterialTheme.typography.bodySmall)
                         Switch(
                             checked = audioConfig.showTitle,
                             onCheckedChange = {
@@ -2043,7 +2043,7 @@ internal fun RecorderReviewScreen(
                                 exportedFile = null
                                 audioConfig = audioConfig.copy(songTitle = it)
                             },
-                            label = { Text("Song title") },
+                            label = { Text("歌名") },
                             singleLine = true,
                             modifier = Modifier.fillMaxWidth(),
                         )
@@ -2086,7 +2086,7 @@ internal fun RecorderReviewScreen(
                     if (outputLayout == RecorderLayout.VISUALIZER) {
                         "Rendering Audio Reel… ${(exportProgress * 100).roundToInt()}%"
                     } else {
-                        "Exporting MP4…"
+                        "正在导出 MP4…"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = Pink,
@@ -2108,7 +2108,7 @@ internal fun RecorderReviewScreen(
                 enabled = !exporting,
                 modifier = Modifier.weight(1f),
             ) {
-                Text("Retake")
+                Text("重录")
             }
             Button(
                 onClick = {
@@ -2128,7 +2128,7 @@ internal fun RecorderReviewScreen(
                     Icon(Icons.Default.SaveAlt, null, tint = Color.White, modifier = Modifier.size(18.dp))
                 }
                 Spacer(Modifier.width(6.dp))
-                Text(if (exporting) "Exporting…" else "Save", color = Color.White)
+                Text(if (exporting) "正在导出…" else "保存", color = Color.White)
             }
             OutlinedButton(
                 onClick = {
@@ -2146,7 +2146,7 @@ internal fun RecorderReviewScreen(
                 },
                 enabled = !exporting,
             ) {
-                Icon(Icons.Default.Share, "Share", modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Share, "分享", modifier = Modifier.size(18.dp))
             }
         }
     }

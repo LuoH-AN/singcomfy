@@ -276,7 +276,7 @@ object PlayerHolder {
 
     fun playUrl(context: Context, url: String, title: String? = null) {
         if (url.toHttpUrlOrNull()?.isHttps != true) {
-            errorEvent.value = ++errorSeq to "Only secure HTTPS links are supported"
+            errorEvent.value = ++errorSeq to "仅支持安全的 HTTPS 链接"
             return
         }
         cancelPendingLoadLocked()
@@ -332,7 +332,7 @@ object PlayerHolder {
         val uri = intent.data ?: return
         val scheme = uri.scheme?.lowercase()
         if (scheme != "content" && scheme != "file") {
-            errorEvent.value = ++errorSeq to "Unsupported media link"
+            errorEvent.value = ++errorSeq to "不支持的媒体链接"
             return
         }
         if (scheme == "file") {
@@ -349,7 +349,7 @@ object PlayerHolder {
             val ext = MimeTypeMap.getFileExtensionFromUrl(uri.toString()).lowercase()
             val mime = MimeTypeMap.getSingleton().getMimeTypeFromExtension(ext) ?: intent.type
             if (!isSupportedMediaMime(mime)) {
-                errorEvent.value = ++errorSeq to "Unsupported media format"
+                errorEvent.value = ++errorSeq to "不支持的媒体格式"
                 return
             }
             cancelPendingLoadLocked()
@@ -360,10 +360,10 @@ object PlayerHolder {
                 if (seq != launchSeq) return@launch
                 activePendingLaunch = null
                 if (!ok) {
-                    errorEvent.value = ++errorSeq to "Couldn't open media file"
+                    errorEvent.value = ++errorSeq to "无法打开媒体文件"
                     return@launch
                 }
-                val name = file.name.ifBlank { "Media" }
+                val name = file.name.ifBlank { "媒体" }
                 playLocalInternal(appCtx, listOf(LocalItem(uri, name, isVideo = mime!!.startsWith("video/", true))), 0)
                 openPlayerEvent.value = openPlayerEvent.value + 1
             }
@@ -373,7 +373,7 @@ object PlayerHolder {
         // content:// URI
         val authority = uri.authority
         if (authority.isNullOrBlank() || authority.startsWith(appCtx.packageName)) {
-            errorEvent.value = ++errorSeq to "Permission denied for this media file"
+            errorEvent.value = ++errorSeq to "无权访问此媒体文件"
             return
         }
         val hasUriGrant = appCtx.checkUriPermission(
@@ -384,7 +384,7 @@ object PlayerHolder {
         ) == PackageManager.PERMISSION_GRANTED
         val isMediaStoreItem = isValidMediaStoreItem(appCtx, uri)
         if (!hasUriGrant && !isMediaStoreItem) {
-            errorEvent.value = ++errorSeq to "Permission denied for this media file"
+            errorEvent.value = ++errorSeq to "无权访问此媒体文件"
             return
         }
 
@@ -395,23 +395,23 @@ object PlayerHolder {
         loadJob = scope.launch {
             val resolved = withContext(Dispatchers.IO) {
                 val mime = runCatching { appCtx.contentResolver.getType(uri) }.getOrNull() ?: intentType
-                if (!isSupportedMediaMime(mime)) return@withContext null to "Unsupported media format"
+                if (!isSupportedMediaMime(mime)) return@withContext null to "不支持的媒体格式"
                 val readable = runCatching {
                     appCtx.contentResolver.openAssetFileDescriptor(uri, "r")?.use { true } ?: false
                 }.getOrDefault(false)
-                if (!readable) return@withContext null to "Couldn't open media file"
+                if (!readable) return@withContext null to "无法打开媒体文件"
                 val name = runCatching {
                     appCtx.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
                         if (c.moveToFirst()) c.getString(0) else null
                     }
-                }.getOrNull() ?: (uri.lastPathSegment?.substringAfterLast('/') ?: "Media")
+                }.getOrNull() ?: (uri.lastPathSegment?.substringAfterLast('/') ?: "媒体")
                 LocalItem(uri, name, isVideo = mime!!.startsWith("video/", true)) to null
             }
             if (seq != launchSeq) return@launch
             activePendingLaunch = null
             val item = resolved.first
             if (item == null) {
-                errorEvent.value = ++errorSeq to (resolved.second ?: "Couldn't open media file")
+                errorEvent.value = ++errorSeq to (resolved.second ?: "无法打开媒体文件")
                 return@launch
             }
             playLocalInternal(appCtx, listOf(item), 0)

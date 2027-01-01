@@ -156,7 +156,7 @@ fun MiniPlayer(
     val currentUri by PlayerHolder.currentMediaUri.collectAsState()
     val thumb = rememberMediaThumbnail(currentUri, 128)
     if (!s.hasMedia) return
-    val title = s.meta.title?.toString() ?: "Playing"
+    val title = s.meta.title?.toString() ?: "播放中"
     Row(
         Modifier
             .fillMaxWidth()
@@ -179,7 +179,7 @@ fun MiniPlayer(
         }
         RecordPillButton(
             onClick = { onRecord(title) },
-            label = "Rec",
+            label = "录制",
             compact = true,
         )
         Spacer(Modifier.width(4.dp))
@@ -237,7 +237,7 @@ fun PlayerScreen(
     var scrubbingPos by remember { mutableStateOf<Long?>(null) }
 
     val thumb = rememberMediaThumbnail(currentUri, 512)
-    val trackTitle = s.meta.title?.toString() ?: "Nothing playing"
+    val trackTitle = s.meta.title?.toString() ?: "未在播放"
     val trackArtist = s.meta.artist?.toString().orEmpty()
     val isBookmarked = remember(currentMediaId, localBookmarks) {
         currentMediaId != null && SongMemoryStore.isLocalBookmarked(ctx, currentMediaId!!)
@@ -326,7 +326,7 @@ fun PlayerScreen(
                 .padding(horizontal = 4.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            IconButton(onClick = onClose) { Icon(Icons.Default.KeyboardArrowDown, "Close player") }
+            IconButton(onClick = onClose) { Icon(Icons.Default.KeyboardArrowDown, "关闭播放器") }
             Column(Modifier.weight(1f)) {
                 Text(trackTitle, maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.Bold)
                 if (trackArtist.isNotBlank()) {
@@ -346,21 +346,21 @@ fun PlayerScreen(
                         )
                         Toast.makeText(
                             ctx,
-                            if (added) "Saved to Songbook" else "Removed from Songbook",
+                            if (added) "已保存到歌单" else "已从歌单移除",
                             Toast.LENGTH_SHORT,
                         ).show()
                     },
                 ) {
                     Icon(
                         if (isBookmarked) Icons.Default.Star else Icons.Default.StarBorder,
-                        contentDescription = "Save to Songbook",
+                        contentDescription = "保存到歌单",
                         tint = if (isBookmarked) Gold else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
             RecordPillButton(
                 onClick = { onOpenRecorder(trackTitle) },
-                label = "Rec",
+                label = "录制",
             )
             Spacer(Modifier.width(8.dp))
         }
@@ -388,7 +388,7 @@ fun PlayerScreen(
                         Modifier
                             .size(204.dp)
                             .clip(RoundedCornerShape(24.dp))
-                            .background(Brush.linearGradient(listOf(Color(0xFF3E183A), Color(0xFF23193F))))
+                            .background(Brush.linearGradient(listOf(Color(0xFF272727), Color(0xFF202020))))
                             .border(1.5.dp, Pink.copy(alpha = 0.45f), RoundedCornerShape(24.dp)),
                         contentAlignment = Alignment.Center,
                     ) {
@@ -454,10 +454,10 @@ fun PlayerScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         IconButton(onClick = { if (player.hasPreviousMediaItem()) player.seekToPreviousMediaItem() else player.seekTo(0) }) {
-                            Icon(Icons.Default.SkipPrevious, "Previous", modifier = Modifier.size(28.dp))
+                            Icon(Icons.Default.SkipPrevious, "上一首", modifier = Modifier.size(28.dp))
                         }
                         IconButton(onClick = { player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L)) }) {
-                            Icon(Icons.Default.Replay10, "Back 10s", modifier = Modifier.size(26.dp))
+                            Icon(Icons.Default.Replay10, "后退 10 秒", modifier = Modifier.size(26.dp))
                         }
                         Surface(
                             shape = CircleShape,
@@ -469,7 +469,7 @@ fun PlayerScreen(
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
                                     if (s.isPlaying) Icons.Default.Pause else Icons.Default.PlayArrow,
-                                    contentDescription = "Play or pause",
+                                    contentDescription = "播放/暂停",
                                     tint = Color.White,
                                     modifier = Modifier.size(34.dp),
                                 )
@@ -479,17 +479,17 @@ fun PlayerScreen(
                             val nextPos = player.currentPosition + 10_000L
                             player.seekTo(if (durationMs > 0L) nextPos.coerceAtMost(durationMs) else nextPos)
                         }) {
-                            Icon(Icons.Default.Forward10, "Forward 10s", modifier = Modifier.size(26.dp))
+                            Icon(Icons.Default.Forward10, "前进 10 秒", modifier = Modifier.size(26.dp))
                         }
                         IconButton(onClick = { if (player.hasNextMediaItem()) player.seekToNextMediaItem() }) {
-                            Icon(Icons.Default.SkipNext, "Next", modifier = Modifier.size(28.dp))
+                            Icon(Icons.Default.SkipNext, "下一首", modifier = Modifier.size(28.dp))
                         }
                     }
                 }
             }
 
             s.error?.let {
-                Text("Playback error: $it", color = Color(0xFFFF6B6B), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(16.dp, 6.dp))
+                Text("Playback error: $it", color = Color(0xFF979797), style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(16.dp, 6.dp))
             }
 
             if (restoredHint != null) {
@@ -503,7 +503,7 @@ fun PlayerScreen(
                             Text(restoredHint!!, fontSize = 12.sp, color = Color.White)
                             Spacer(Modifier.width(8.dp))
                             Text(
-                                "Reset",
+                                "重置",
                                 fontSize = 12.sp,
                                 color = Pink,
                                 fontWeight = FontWeight.Bold,
@@ -519,7 +519,7 @@ fun PlayerScreen(
 
             if (liveOn) {
                 Text(
-                    "Live FX is on, so effects are applied by Live FX for this player too.",
+                    "实时效果已开启，此播放器也由实时效果处理。",
                     style = MaterialTheme.typography.bodySmall,
                     color = Gold,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
@@ -536,7 +536,7 @@ fun PlayerScreen(
                     Icon(Icons.Default.Repeat, null, tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(18.dp))
                     AssistChip(
                         onClick = { PlayerHolder.loopA.value = player.currentPosition; PlayerHolder.loopB.value = null },
-                        label = { Text(loopA?.let { "A ${fmtTime(it)}" } ?: "Set A") },
+                        label = { Text(loopA?.let { "A ${fmtTime(it)}" } ?: "设为 A 点") },
                         colors = AssistChipDefaults.assistChipColors(labelColor = if (loopA != null) Pink else MaterialTheme.colorScheme.onSurface),
                     )
                     AssistChip(
@@ -548,11 +548,11 @@ fun PlayerScreen(
                             }
                         },
                         enabled = loopA != null,
-                        label = { Text(loopB?.let { "B ${fmtTime(it)}" } ?: "Set B") },
+                        label = { Text(loopB?.let { "B ${fmtTime(it)}" } ?: "设为 B 点") },
                         colors = AssistChipDefaults.assistChipColors(labelColor = if (loopB != null) Pink else MaterialTheme.colorScheme.onSurface),
                     )
                     if (loopA != null) {
-                        AssistChip(onClick = { PlayerHolder.loopA.value = null; PlayerHolder.loopB.value = null }, label = { Text("Clear") })
+                        AssistChip(onClick = { PlayerHolder.loopA.value = null; PlayerHolder.loopB.value = null }, label = { Text("清除") })
                     }
                 }
 
@@ -570,15 +570,15 @@ fun PlayerScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Column(Modifier.weight(1f)) {
-                            Text("Record a 9:16 Cover", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("录制 9:16 翻唱", fontWeight = FontWeight.Bold, fontSize = 14.sp)
                             Text(
-                                "Sing over this track with your current key, camera effects & Studio Mix",
+                                "用当前音调、相机效果与录音棚混音跟唱这首歌",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
                         Spacer(Modifier.width(10.dp))
-                        RecordPillButton(onClick = { onOpenRecorder(trackTitle) }, label = "Record")
+                        RecordPillButton(onClick = { onOpenRecorder(trackTitle) }, label = "录制")
                     }
                 }
                 Spacer(Modifier.height(16.dp))
@@ -602,7 +602,7 @@ fun PlayerScreen(
                 colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Surface2),
                 modifier = Modifier.size(34.dp),
             ) {
-                Icon(Icons.Default.Remove, "Key down", modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Remove, "降调", modifier = Modifier.size(18.dp))
             }
 
             Box(
@@ -626,7 +626,7 @@ fun PlayerScreen(
                 colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Surface2),
                 modifier = Modifier.size(34.dp),
             ) {
-                Icon(Icons.Default.Add, "Key up", modifier = Modifier.size(18.dp))
+                Icon(Icons.Default.Add, "升调", modifier = Modifier.size(18.dp))
             }
 
             Spacer(Modifier.width(8.dp))
@@ -641,7 +641,7 @@ fun PlayerScreen(
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             ) {
                 Text(
-                    if (vocalActive) "Vocal ${(fx.vocalRemoval * 100).roundToInt()}%" else "Vocal",
+                    if (vocalActive) "Vocal ${(fx.vocalRemoval * 100).roundToInt()}%" else "人声",
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (vocalActive) Pink else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -660,7 +660,7 @@ fun PlayerScreen(
             ) {
                 Icon(Icons.Default.Tune, contentDescription = null, tint = Pink, modifier = Modifier.size(16.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("FX", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Pink)
+                Text("效果", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Pink)
             }
         }
     }
@@ -681,7 +681,7 @@ fun PlayerScreen(
                     Column(Modifier.weight(1f)) {
                         Text(trackTitle, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(
-                            if (liveOn) "Live FX overriding player audio" else "ExoPlayer PCM DSP · Key auto-saved",
+                            if (liveOn) "实时效果正在接管播放器音频" else "ExoPlayer PCM DSP · Key auto-saved",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

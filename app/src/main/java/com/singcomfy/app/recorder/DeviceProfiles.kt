@@ -46,8 +46,8 @@ internal fun mediaOutput(context: Context): AudioDeviceInfo? {
 }
 
 private fun AudioDeviceInfo?.description() = when (this?.type) {
-    AudioDeviceInfo.TYPE_BUILTIN_MIC -> "Phone mic"
-    AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "Phone speaker"
+    AudioDeviceInfo.TYPE_BUILTIN_MIC -> "手机麦克风"
+    AudioDeviceInfo.TYPE_BUILTIN_SPEAKER -> "手机扬声器"
     AudioDeviceInfo.TYPE_WIRED_HEADSET, AudioDeviceInfo.TYPE_WIRED_HEADPHONES -> "Cable · 3.5 mm"
     AudioDeviceInfo.TYPE_USB_DEVICE, AudioDeviceInfo.TYPE_USB_HEADSET -> "USB · $productName"
     AudioDeviceInfo.TYPE_BLUETOOTH_A2DP, AudioDeviceInfo.TYPE_BLUETOOTH_SCO,

@@ -525,7 +525,7 @@ object WebHolder {
                     val scheme = request.url.scheme?.lowercase()
                     val isHttps = scheme == "https"
                     if (!isHttps && request.isForMainFrame && scheme == "http") {
-                        Toast.makeText(view.context.applicationContext, "Only secure HTTPS links are supported", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(view.context.applicationContext, "仅支持安全的 HTTPS 链接", Toast.LENGTH_SHORT).show()
                     }
                     return !isHttps // Silently swallow intent://, vnd.youtube:, market:, etc.
                 }
@@ -633,7 +633,7 @@ object WebHolder {
     fun load(context: Context, u: String) {
         ensureAssetsAndObserver(context)
         if (!isHttpsUrl(u)) {
-            Toast.makeText(context.applicationContext, "Only secure HTTPS links are supported", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context.applicationContext, "仅支持安全的 HTTPS 链接", Toast.LENGTH_SHORT).show()
             return
         }
         crashed.value = false
@@ -762,7 +762,7 @@ fun WebScreen(
                 )
                 // Compact floating key overlay in landscape fullscreen.
                 Surface(
-                    color = Color(0xCC1A1526),
+                    color = Color(0xCC181818),
                     shape = RoundedCornerShape(20.dp),
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -793,7 +793,7 @@ fun WebScreen(
                             IconButton(
                                 onClick = { FxState.update { it.copy(pitchSemitones = (it.pitchSemitones - 1f).coerceAtLeast(-12f)) } },
                                 modifier = Modifier.size(34.dp),
-                            ) { Icon(Icons.Default.Remove, "Key down", tint = Color.White, modifier = Modifier.size(18.dp)) }
+                            ) { Icon(Icons.Default.Remove, "降调", tint = Color.White, modifier = Modifier.size(18.dp)) }
                             Text(
                                 formatSemis(fx.pitchSemitones),
                                 fontSize = 13.sp,
@@ -806,13 +806,13 @@ fun WebScreen(
                             IconButton(
                                 onClick = { FxState.update { it.copy(pitchSemitones = (it.pitchSemitones + 1f).coerceAtMost(12f)) } },
                                 modifier = Modifier.size(34.dp),
-                            ) { Icon(Icons.Default.Add, "Key up", tint = Color.White, modifier = Modifier.size(18.dp)) }
+                            ) { Icon(Icons.Default.Add, "升调", tint = Color.White, modifier = Modifier.size(18.dp)) }
                             TextButton(
                                 onClick = { FxState.update { it.copy(vocalRemoval = if (it.vocalRemoval > 0.05f) 0f else 0.85f) } },
                                 contentPadding = PaddingValues(horizontal = 8.dp),
                             ) {
                                 Text(
-                                    "Vocal",
+                                    "人声",
                                     fontSize = 12.sp,
                                     color = if (fx.vocalRemoval > 0.05f) Pink else Color.White,
                                     fontWeight = FontWeight.Bold,
@@ -822,12 +822,12 @@ fun WebScreen(
                                 onClick = { showFxSheet = true },
                                 contentPadding = PaddingValues(horizontal = 8.dp),
                             ) {
-                                Text("FX", fontSize = 12.sp, color = Gold, fontWeight = FontWeight.Bold)
+                                Text("效果", fontSize = 12.sp, color = Gold, fontWeight = FontWeight.Bold)
                             }
                             IconButton(
                                 onClick = { fsControlsExpanded = false },
                                 modifier = Modifier.size(32.dp),
-                            ) { Icon(Icons.Default.Close, "Collapse", tint = Color.White, modifier = Modifier.size(16.dp)) }
+                            ) { Icon(Icons.Default.Close, "收起", tint = Color.White, modifier = Modifier.size(16.dp)) }
                         }
                     }
                 }
@@ -850,7 +850,7 @@ fun WebScreen(
                     ) {
                         Icon(
                             Icons.AutoMirrored.Filled.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = "返回",
                             tint = if (canGoBack) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.4f),
                         )
                     }
@@ -873,7 +873,7 @@ fun WebScreen(
                         )
                         Spacer(Modifier.width(8.dp))
                         Text(
-                            text = pageTitle.ifBlank { "Search songs or paste link" },
+                            text = pageTitle.ifBlank { "搜索歌曲或粘贴链接" },
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             style = MaterialTheme.typography.bodySmall,
@@ -884,7 +884,7 @@ fun WebScreen(
                     Spacer(Modifier.width(6.dp))
                     RecordPillButton(
                         onClick = onOpenRecorder,
-                        label = "Rec",
+                        label = "录制",
                         compact = true,
                     )
                     Spacer(Modifier.width(2.dp))
@@ -894,7 +894,7 @@ fun WebScreen(
                             val added = SongMemoryStore.toggleBookmark(ctx, currentUrl, pageTitle)
                             Toast.makeText(
                                 ctx,
-                                if (added) "Saved to Songs" else "Removed from Saved Songs",
+                                if (added) "已保存到歌曲" else "已从已保存歌曲移除",
                                 Toast.LENGTH_SHORT,
                             ).show()
                         },
@@ -902,7 +902,7 @@ fun WebScreen(
                     ) {
                         Icon(
                             if (isBookmarked) Icons.Default.Star else Icons.Default.StarBorder,
-                            contentDescription = "Bookmark song",
+                            contentDescription = "收藏歌曲",
                             tint = if (isBookmarked) Gold else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
@@ -912,18 +912,18 @@ fun WebScreen(
                             onClick = { showMenu = true },
                             modifier = Modifier.size(40.dp),
                         ) {
-                            Icon(Icons.Default.MoreVert, contentDescription = "More options")
+                            Icon(Icons.Default.MoreVert, contentDescription = "更多选项")
                         }
                         DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                             DropdownMenuItem(
-                                text = { Text("Reload page") },
+                                text = { Text("刷新页面") },
                                 onClick = {
                                     showMenu = false
                                     if (isCrashed || web == null) WebHolder.reloadAfterCrash(ctx) else web.reload()
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text("YouTube Home") },
+                                text = { Text("YouTube 首页") },
                                 onClick = {
                                     showMenu = false
                                     WebHolder.load(ctx, WebHolder.HOME)
@@ -938,7 +938,7 @@ fun WebScreen(
                             )
                             if (hasLiveFx) {
                                 DropdownMenuItem(
-                                    text = { Text(if (liveOn) "Live FX (other apps) · ON" else "Live FX (other apps)") },
+                                    text = { Text(if (liveOn) "实时效果（其他应用）· 已开" else "实时效果（其他应用）") },
                                     onClick = {
                                         showMenu = false
                                         onGoLive()
@@ -946,20 +946,20 @@ fun WebScreen(
                                 )
                             }
                             DropdownMenuItem(
-                                text = { Text("Share link") },
+                                text = { Text("分享链接") },
                                 onClick = {
                                     showMenu = false
                                     val share = Intent(Intent.ACTION_SEND).apply {
                                         type = "text/plain"
                                         putExtra(Intent.EXTRA_TEXT, currentUrl)
                                     }
-                                    runCatching { ctx.startActivity(Intent.createChooser(share, "Share link")) }
+                                    runCatching { ctx.startActivity(Intent.createChooser(share, "分享链接")) }
                                 },
                             )
                             HorizontalDivider()
                             FlavorFeature.DonateMenuItem(onCloseMenu = { showMenu = false })
                             DropdownMenuItem(
-                                text = { Text("About SingComfy") },
+                                text = { Text("关于 SingComfy") },
                                 onClick = {
                                     showMenu = false
                                     showAbout = true
@@ -986,9 +986,9 @@ fun WebScreen(
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.Center,
                         ) {
-                            Text("The web page stopped unexpectedly.", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                            Text("网页意外停止。", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.height(12.dp))
-                            Button(onClick = { WebHolder.reloadAfterCrash(ctx) }) { Text("Reload") }
+                            Button(onClick = { WebHolder.reloadAfterCrash(ctx) }) { Text("重新加载") }
                         }
                     } else if (!recorderActive) {
                         AndroidView(
@@ -1000,13 +1000,13 @@ fun WebScreen(
                     // Transient pill for restored per-song key memory or unsupported cross-origin audio
                     val infoPillText = when {
                         restoredHint != null -> restoredHint
-                        dspMode == "cors_unsupported" -> "This stream blocks browser audio FX"
-                        dspMode == "unsupported" -> "Web audio effects unsupported on this device"
+                        dspMode == "cors_unsupported" -> "该流阻止浏览器音频效果"
+                        dspMode == "unsupported" -> "此设备不支持网页音频效果"
                         else -> null
                     }
                     if (infoPillText != null) {
                         Surface(
-                            color = Color(0xE6241D35),
+                            color = Color(0xE6222222),
                             shape = RoundedCornerShape(20.dp),
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
@@ -1021,7 +1021,7 @@ fun WebScreen(
                                 if (restoredHint != null) {
                                     Spacer(Modifier.width(8.dp))
                                     Text(
-                                        "Reset",
+                                        "重置",
                                         fontSize = 12.sp,
                                         color = Pink,
                                         fontWeight = FontWeight.Bold,
@@ -1058,7 +1058,7 @@ fun WebScreen(
                         colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Surface2),
                         modifier = Modifier.size(34.dp),
                     ) {
-                        Icon(Icons.Default.Remove, "Key down", modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Remove, "降调", modifier = Modifier.size(18.dp))
                     }
 
                     Box(
@@ -1082,7 +1082,7 @@ fun WebScreen(
                         colors = IconButtonDefaults.filledTonalIconButtonColors(containerColor = Surface2),
                         modifier = Modifier.size(34.dp),
                     ) {
-                        Icon(Icons.Default.Add, "Key up", modifier = Modifier.size(18.dp))
+                        Icon(Icons.Default.Add, "升调", modifier = Modifier.size(18.dp))
                     }
 
                     Spacer(Modifier.width(8.dp))
@@ -1097,7 +1097,7 @@ fun WebScreen(
                             .padding(horizontal = 10.dp, vertical = 6.dp),
                     ) {
                         Text(
-                            if (vocalActive) "Vocal ${(fx.vocalRemoval * 100).roundToInt()}%" else "Vocal",
+                            if (vocalActive) "Vocal ${(fx.vocalRemoval * 100).roundToInt()}%" else "人声",
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (vocalActive) Pink else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1116,7 +1116,7 @@ fun WebScreen(
                     ) {
                         Icon(Icons.Default.Tune, contentDescription = null, tint = Pink, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
-                        Text("FX", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Pink)
+                        Text("效果", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = Pink)
                     }
                 }
             }
@@ -1147,8 +1147,8 @@ fun WebScreen(
     if (showFxSheet) {
         val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
         val dspBadge = when {
-            liveOn -> "Live FX overriding browser audio"
-            dspMode == "worklet" -> "Web Audio Worklet active"
+            liveOn -> "实时效果正在接管浏览器音频"
+            dspMode == "worklet" -> "网页音频处理已启用"
             dspMode == "fallback" -> "Web Audio compat engine active"
             dspMode == "cors_unsupported" -> "External stream blocks Web Audio"
             hasMedia -> "Web Audio ready"
@@ -1192,17 +1192,17 @@ fun WebScreen(
                     AssistChip(
                         onClick = { WebHolder.setLoopA(curTime) },
                         enabled = hasMedia,
-                        label = { Text(loopA?.let { "A ${fmtSec(it)}" } ?: "Set A") },
+                        label = { Text(loopA?.let { "A ${fmtSec(it)}" } ?: "设为 A 点") },
                         colors = AssistChipDefaults.assistChipColors(labelColor = if (loopA != null) Pink else MaterialTheme.colorScheme.onSurface),
                     )
                     AssistChip(
                         onClick = { WebHolder.setLoopB(curTime) },
                         enabled = hasMedia && loopA != null,
-                        label = { Text(loopB?.let { "B ${fmtSec(it)}" } ?: "Set B") },
+                        label = { Text(loopB?.let { "B ${fmtSec(it)}" } ?: "设为 B 点") },
                         colors = AssistChipDefaults.assistChipColors(labelColor = if (loopB != null) Pink else MaterialTheme.colorScheme.onSurface),
                     )
                     if (loopA != null) {
-                        AssistChip(onClick = { WebHolder.clearLoop() }, label = { Text("Clear") })
+                        AssistChip(onClick = { WebHolder.clearLoop() }, label = { Text("清除") })
                     }
                 }
 
@@ -1237,7 +1237,7 @@ fun WebScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = { showAbout = false }) { Text("Close") }
+                TextButton(onClick = { showAbout = false }) { Text("关闭") }
             },
         )
     }
@@ -1264,7 +1264,7 @@ private fun SearchSongbookOverlay(
         if (t.isEmpty()) return
         if (!karaokeSuffix && (t.startsWith("http://", ignoreCase = true) || t.startsWith("https://", ignoreCase = true))) {
             if (t.toHttpUrlOrNull()?.isHttps != true) {
-                Toast.makeText(ctx, "Only secure HTTPS links are supported", Toast.LENGTH_SHORT).show()
+                Toast.makeText(ctx, "仅支持安全的 HTTPS 链接", Toast.LENGTH_SHORT).show()
                 return
             }
             onNavigate(t)
@@ -1299,7 +1299,7 @@ private fun SearchSongbookOverlay(
                     trailingIcon = {
                         if (query.isNotEmpty()) {
                             IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Default.Close, contentDescription = "Clear")
+                                Icon(Icons.Default.Close, contentDescription = "清除")
                             }
                         }
                     },

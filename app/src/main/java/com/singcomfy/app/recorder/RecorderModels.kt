@@ -6,32 +6,32 @@ import java.io.File
 enum class RecorderSource { WEB, LIBRARY }
 
 enum class RecorderLayout(val label: String) {
-    SPLIT("Split"),
-    CAMERA("Selfie"),
-    VISUALIZER("Audio"),
+    SPLIT("分屏"),
+    CAMERA("自拍"),
+    VISUALIZER("音频"),
 }
 
 enum class ListeningMode(val label: String) {
-    HEADPHONES("Headphones"),
-    SPEAKERS("Speakers"),
+    HEADPHONES("耳机"),
+    SPEAKERS("扬声器"),
 }
 
 enum class BackdropMediaType { NONE, IMAGE, VIDEO }
 
 enum class VisualizerStyle(val label: String) {
-    BARS("Neon Bars"),
-    MIRROR("Mirror Spectrum"),
-    CIRCLE("Radial Halo"),
-    WAVE("Ribbon Wave"),
-    ORB("Pulse Orb"),
-    DOTS("LED Matrix"),
-    DNA("Dual Helix"),
-    PEAKS("Mountain Peaks"),
-    RING("Neon Ring"),
-    FIREFLIES("Starfield Pulse"),
-    BLOCKS("Retro Equalizer"),
-    HORIZON("Synthwave Horizon"),
-    OFF("Off (None)"),
+    BARS("霓虹柱"),
+    MIRROR("镜像频谱"),
+    CIRCLE("放射光环"),
+    WAVE("丝带波形"),
+    ORB("脉冲光球"),
+    DOTS("LED 矩阵"),
+    DNA("双螺旋"),
+    PEAKS("山峰"),
+    RING("霓虹环"),
+    FIREFLIES("星野脉冲"),
+    BLOCKS("复古均衡器"),
+    HORIZON("合成波地平线"),
+    OFF("关（无）"),
 }
 
 data class MixSettings(

@@ -154,7 +154,7 @@ object SongMemoryStore {
     ): Boolean {
         if (uri.isBlank()) return false
         init(context)
-        val clean = title.trim().ifBlank { "Track" }
+        val clean = title.trim().ifBlank { "音轨" }
         synchronized(lock) {
             val current = _localBookmarks.value
             val existing = current.any { it.uri == uri }
@@ -184,7 +184,7 @@ object SongMemoryStore {
     fun addRecentLocalFile(context: Context, uri: String, title: String, isVideo: Boolean) {
         if (uri.isBlank()) return
         init(context)
-        val clean = title.trim().ifBlank { "File" }
+        val clean = title.trim().ifBlank { "文件" }
         synchronized(lock) {
             val updated = (listOf(RecentLocalFile(uri, clean, isVideo, System.currentTimeMillis())) +
                 _recentFiles.value.filterNot { it.uri == uri })
@@ -335,7 +335,7 @@ object SongMemoryStore {
                 val u = obj.optString("u").takeIf { it.isNotBlank() } ?: continue
                 list += LocalBookmark(
                     uri = u,
-                    title = obj.optString("t").ifBlank { "Track" },
+                    title = obj.optString("t").ifBlank { "音轨" },
                     subtitle = obj.optString("s", ""),
                     isVideo = obj.optBoolean("v", false),
                     durationMs = obj.optLong("d", 0L).coerceAtLeast(0L),
@@ -375,7 +375,7 @@ object SongMemoryStore {
                 val u = obj.optString("u").takeIf { it.isNotBlank() } ?: continue
                 list += RecentLocalFile(
                     uri = u,
-                    title = obj.optString("t").ifBlank { "File" },
+                    title = obj.optString("t").ifBlank { "文件" },
                     isVideo = obj.optBoolean("v", false),
                     openedAt = obj.optLong("ts", 0L),
                 )

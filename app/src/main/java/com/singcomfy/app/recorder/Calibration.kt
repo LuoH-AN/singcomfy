@@ -183,7 +183,7 @@ internal fun ProfileSetup(initial: DeviceProfile, store: Profiles, route: Route,
                 }
             }
             engine.checking = true
-            engine.startRecording(video, draft.mode, if (step == 2) "Camera check" else "Timing check",
+            engine.startRecording(video, draft.mode, if (step == 2) "相机检测" else "时序检测",
                 false, VocalStyle.Raw, preferCameraLayout = true) {
                 val bitmap = if (video) frame() else null
                 if (step == 2 && bitmap != null && frames.size < 180) {
@@ -208,7 +208,7 @@ internal fun ProfileSetup(initial: DeviceProfile, store: Profiles, route: Route,
             withContext(Dispatchers.IO) { clip = engine.stopRecording() }
             val take = clip
             if (take?.vocalPcmFile == null || (video && !take.hasCameraVideo)) {
-                message = "No clear recording. Check your microphone and camera, then retry or skip."
+                message = "录制不清晰，请检查麦克风和相机后重试或跳过。"
             } else if (step == 2 && key != null) {
                 val check = withContext(Dispatchers.Default) {
                     val buffer = ByteBuffer.wrap(take.vocalPcmFile.readBytes()).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
@@ -234,7 +234,7 @@ internal fun ProfileSetup(initial: DeviceProfile, store: Profiles, route: Route,
                 else {
                     draft = draft.copy(vocal = Timing(value, true))
                     advance()
-                    message = "Audio checked automatically."
+                    message = "音频已自动检测。"
                 }
             } else {
                 replay = take.copy(setup = CaptureSetup(draft, key.takeIf { video }))
@@ -243,7 +243,7 @@ internal fun ProfileSetup(initial: DeviceProfile, store: Profiles, route: Route,
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            message = "Check unavailable. Retry or skip."
+            message = "检测不可用，请重试或跳过。"
         } finally {
             clip?.cleanupTempFiles()
             engine.cancelRecording()
@@ -270,8 +270,8 @@ internal fun ProfileSetup(initial: DeviceProfile, store: Profiles, route: Route,
     val number = if (key == null && step > 2) step else step + 1
     SetupPanel(close, number, if (key == null) 4 else 5) {
         if (invalid) {
-            SetupTitle("Audio device changed", "Restart the checks with your new setup.")
-            SetupActions("Restart", {
+            SetupTitle("音频设备已变更", "请用新设备重新检测。")
+            SetupActions("重新开始", {
                 draft = DeviceProfile(route, recommendedMode(mediaOutput(context)?.type))
                 invalid = false
                 step = 0
@@ -282,47 +282,47 @@ internal fun ProfileSetup(initial: DeviceProfile, store: Profiles, route: Route,
             return@SetupPanel
         }
         if (step == 0) {
-            SetupTitle("Choose your setup", "How will you listen while recording?")
+            SetupTitle("选择你的设备组合", "录制时你用什么听伴奏？")
             ModeChoice(draft.mode) { draft = draft.copy(mode = it) }
             Column {
-                SetupDetail(Icons.Rounded.Speaker, "Output", draft.route.output) {
+                SetupDetail(Icons.Rounded.Speaker, "输出", draft.route.output) {
                     draft = draft.copy(route = draft.route.copy(output = it))
                 }
                 HorizontalDivider(color = Color.White.copy(alpha = .08f))
-                SetupDetail(Icons.Rounded.Mic, "Microphone", draft.route.mic) {
+                SetupDetail(Icons.Rounded.Mic, "麦克风", draft.route.mic) {
                     draft = draft.copy(route = draft.route.copy(mic = it))
                 }
                 HorizontalDivider(color = Color.White.copy(alpha = .08f))
                 if (camera != null) {
-                    val label = if (camera.startsWith("true")) "Front camera" else "Rear camera"
+                    val label = if (camera.startsWith("true")) "前置相机" else "后置相机"
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         Icon(Icons.Rounded.Videocam, null, Modifier.size(20.dp), tint = SetupMuted)
                         Text(label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
                         Switch(includeCamera, { includeCamera = it },
-                            Modifier.semantics { contentDescription = "Include camera" })
+                            Modifier.semantics { contentDescription = "包含相机" })
                     }
-                } else SetupDetail(Icons.Rounded.VideocamOff, "Camera", "Audio only")
+                } else SetupDetail(Icons.Rounded.VideocamOff, "相机", "纯音频")
             }
             if (key != null && initial.revision > 0) TextButton({ step = 2 }) { Text("Check camera only") }
-            SetupActions("Check timing", ::advance, skipLabel = "Skip checks", skip = { step = 4 })
+            SetupActions("检测时序", ::advance, skipLabel = "跳过检测", skip = { step = 4 })
         } else if (step == 4) {
-            fun status(t: Timing?) = when { t == null -> "Unchecked"; t.automatic -> "Automatic"; else -> "Manual" }
-            SetupTitle("Save your setup", "${draft.mode.label} · ${draft.route.mic}")
+            fun status(t: Timing?) = when { t == null -> "未检测"; t.automatic -> "自动"; else -> "手动" }
+            SetupTitle("保存设备组合", "${draft.mode.label} · ${draft.route.mic}")
             ProfileIdentity(draft) { draft = it }
             Column {
-                SetupDetail(Icons.Rounded.GraphicEq, "Vocal sync", status(draft.vocal))
+                SetupDetail(Icons.Rounded.GraphicEq, "人声同步", status(draft.vocal))
                 if (key != null) SetupDetail(Icons.Rounded.Videocam, "Audio/video sync", status(draft.cameras[key]))
             }
             if (message.isNotEmpty()) Text(message, color = SetupMuted)
-            SetupActions("Save profile", {
+            SetupActions("保存配置", {
                 if (store.save(draft.copy(name = draft.name.trim()))) close()
                 else message = "Couldn’t save. Retry or reopen your profile."
             }, enabled = draft.name.isNotBlank())
         } else {
             val title = when (step) {
-                1 -> if (manual) "Adjust manually" else "Check audio"
-                2 -> "Check camera"
+                1 -> if (manual) "手动调整" else "检测音频"
+                2 -> "检测相机"
                 else -> "Try them together"
             }
             if (step == 2) CameraPrompt(phase, cue, image)
@@ -346,19 +346,19 @@ internal fun ProfileSetup(initial: DeviceProfile, store: Profiles, route: Route,
             if (message.isNotEmpty()) Text(message, color = SetupMuted)
             if (running && step != 2 && !practice) {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
-                Text(if (beat) "● Beat" else "Listening…", Modifier.align(Alignment.CenterHorizontally))
+                Text(if (beat) "● Beat" else "正在聆听…", Modifier.align(Alignment.CenterHorizontally))
             } else if (!running) {
-                if (!micAvailable) Text("Allow microphone access to check timing.")
+                if (!micAvailable) Text("请允许麦克风权限以检测时序。")
                 if (step == 1 && !manual) TextButton({
                     manual = true
                     message = ""
                     retry = false
-                }, Modifier.align(Alignment.CenterHorizontally)) { Text("Adjust manually", color = Color.White) }
+                }, Modifier.align(Alignment.CenterHorizontally)) { Text("手动调整", color = Color.White) }
                 if (draft.mode == ListeningMode.SPEAKERS && (manual || step == 3)) {
                     Text("Vocal sync moves the whole room recording, including the music.",
                         color = SetupMuted, style = MaterialTheme.typography.bodySmall)
                 }
-                SetupActions(if (retry) "Retry" else "Start check", { running = true },
+                SetupActions(if (retry) "重试" else "开始检测", { running = true },
                     enabled = micAvailable, skip = ::advance)
             }
         }
@@ -373,7 +373,7 @@ private fun PracticeCue(ms: Int) {
     val finished = ms >= practiceTimes.last() + 300
     val label = when {
         finished -> "Done · Preparing replay…"
-        index < 0 -> "Get ready"
+        index < 0 -> "准备好"
         index == 3 -> "Clap on pink"
         index < 3 -> "Get ready · ${4 - index}"
         else -> "Clap · ${index - 3} of 4"
@@ -383,7 +383,7 @@ private fun PracticeCue(ms: Int) {
         Text(label, style = MaterialTheme.typography.headlineSmall,
             color = if (index >= 4 && !finished) SetupAccent else Color.White)
         Canvas(Modifier.fillMaxWidth().height(64.dp).clip(RoundedCornerShape(16.dp))
-            .background(Color(0xFF24222B))) {
+            .background(Color(0xFF242424))) {
             val target = Offset(size.width * .17f, center.y)
             val spacing = (size.width - target.x) / 3.25f
             drawLine(Color.White.copy(alpha = .16f), Offset(0f, center.y),
@@ -411,27 +411,27 @@ private fun CameraPreview(preview: Bitmap?) {
     Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(18.dp))
         .background(Color.Black), contentAlignment = Alignment.Center) {
         if (preview != null && !preview.isRecycled) {
-            Image(preview.asImageBitmap(), "Live camera", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-        } else Text("Starting camera…", color = SetupMuted)
+            Image(preview.asImageBitmap(), "实时相机", Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
+        } else Text("正在启动相机…", color = SetupMuted)
     }
 }
 
 @Composable
 internal fun CameraPrompt(phase: CameraPhase, cue: Int, image: Bitmap?) {
     when (phase) {
-        CameraPhase.Ready -> SetupTitle("Check camera", "Keep both hands in view. After the countdown, clap once at each of the three prompts.")
+        CameraPhase.Ready -> SetupTitle("检测相机", "Keep both hands in view. After the countdown, clap once at each of the three prompts.")
         CameraPhase.Countdown -> SetupTitle("Get ready · $cue", "Hold your hands apart. Wait for “Clap now”.")
         CameraPhase.Clap -> SetupTitle("Clap now · $cue of 3", "Recording · Clap once, then separate your hands.")
-        CameraPhase.Pause -> if (cue == 3) SetupTitle("All done", "No more claps. You can lower your hands.")
+        CameraPhase.Pause -> if (cue == 3) SetupTitle("全部完成", "No more claps. You can lower your hands.")
             else SetupTitle("Wait · $cue of 3", "Recording · Keep your hands apart.")
         CameraPhase.Checking -> {
-            SetupTitle("Recording stopped", "You can lower your hands. No more claps needed.")
+            SetupTitle("录制已停止", "You can lower your hands. No more claps needed.")
             Box(Modifier.fillMaxWidth().height(250.dp).clip(RoundedCornerShape(18.dp))
                 .background(Color.Black), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(16.dp)) {
                     CircularProgressIndicator(color = SetupAccent)
-                    Text("Checking your timing…")
+                    Text("正在检测时序…")
                 }
             }
             return

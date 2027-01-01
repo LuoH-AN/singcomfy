@@ -77,10 +77,10 @@ class RecordingExportService : Service() {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
         // PendingIntent identity ignores extras, including the chooser's nested send intent.
-        val chooser = Intent.createChooser(send, "Share recording").setIdentifier(uri.toString())
+        val chooser = Intent.createChooser(send, "分享录制").setIdentifier(uri.toString())
         return notice(message, title)
             .setContentIntent(activityIntent(view))
-            .addAction(Notification.Action.Builder(null, "Share", activityIntent(chooser)).build())
+            .addAction(Notification.Action.Builder(null, "分享", activityIntent(chooser)).build())
             .setAutoCancel(true)
             .build()
     }
@@ -88,10 +88,10 @@ class RecordingExportService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         latestStart = startId
         if (running) return START_NOT_STICKY
-        notifications.createNotificationChannel(NotificationChannel(CHANNEL, "Recording exports", NotificationManager.IMPORTANCE_LOW))
+        notifications.createNotificationChannel(NotificationChannel(CHANNEL, "录制导出", NotificationManager.IMPORTANCE_LOW))
         val type = if (Build.VERSION.SDK_INT >= 35) ServiceInfo.FOREGROUND_SERVICE_TYPE_MEDIA_PROCESSING
             else ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
-        startForeground(PROGRESS, notice("Exporting recording", "Preparing MP4").setOngoing(true).build(), type)
+        startForeground(PROGRESS, notice("正在导出录制", "正在准备 MP4").setOngoing(true).build(), type)
         running = true
         scope.launch {
             try {
@@ -103,10 +103,10 @@ class RecordingExportService : Service() {
                     } catch (cancelled: CancellationException) {
                         throw cancelled
                     } catch (error: Exception) {
-                        android.util.Log.e("RecordingExport", "Could not save recording", error)
+                        android.util.Log.e("RecordingExport", "无法保存录制", error)
                         null
                     }
-                    val message = if (uri != null) "Saved to Movies/SingComfy" else "Could not save recording"
+                    val message = if (uri != null) "Saved to Movies/SingComfy" else "无法保存录制"
                     Toast.makeText(this@RecordingExportService, "$message · $title", Toast.LENGTH_LONG).show()
                     if (uri != null) {
                         notifications.notify(uri.toString(), 402, savedNotice(message, title, uri))
@@ -155,7 +155,7 @@ class RecordingExportService : Service() {
 
     override fun onTimeout(startId: Int, fgsType: Int) {
         scope.cancel()
-        notifications.notify(402, notice("Export interrupted", "Android reached its background processing limit.").build())
+        notifications.notify(402, notice("导出已中断", "Android reached its background processing limit.").build())
         stopSelf()
     }
 
