@@ -17,12 +17,12 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 object RecorderVisualizers {
-    private val PINK = Color.parseColor(#808080)
-    private val PINK_LIGHT = Color.parseColor(#A7A7A7)
-    private val VIOLET = Color.parseColor(#7C7C7C)
-    private val GOLD = Color.parseColor(#CFCFCF)
-    private val GREEN = Color.parseColor(#A7A7A7)
-    private val BG_DARK = Color.parseColor(#0C0C0C)
+    private val PINK = Color.parseColor("#808080")
+    private val PINK_LIGHT = Color.parseColor("#A7A7A7")
+    private val VIOLET = Color.parseColor("#7C7C7C")
+    private val GOLD = Color.parseColor("#CFCFCF")
+    private val GREEN = Color.parseColor("#A7A7A7")
+    private val BG_DARK = Color.parseColor("#0C0C0C")
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {

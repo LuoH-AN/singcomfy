@@ -705,7 +705,7 @@ class VideoRecorderEngine(private val context: Context) {
 
         bgPaint.shader = LinearGradient(
             0f, 0f, 0f, h,
-            intArrayOf(Color.parseColor(#111111), Color.parseColor(#0C0C0C), Color.parseColor(#121212)),
+            intArrayOf(Color.parseColor("#111111"), Color.parseColor("#0C0C0C"), Color.parseColor("#121212")),
             null,
             Shader.TileMode.CLAMP,
         )
@@ -738,7 +738,7 @@ class VideoRecorderEngine(private val context: Context) {
     private fun drawCameraFrame(canvas: Canvas, snap: FrameSnapshot) {
         val w = canvas.width.toFloat()
         val h = canvas.height.toFloat()
-        canvas.drawColor(Color.parseColor(#0C0C0C))
+        canvas.drawColor(Color.parseColor("#0C0C0C"))
         if (snap.cameraBitmap != null && !snap.cameraBitmap.isRecycled) {
             drawCover(canvas, snap.cameraBitmap, 0f, 0f, w, h, snap.mirrorCamera, bitmapPaint)
         }
@@ -791,7 +791,7 @@ class VideoRecorderEngine(private val context: Context) {
         } else {
             bgPaint.shader = LinearGradient(
                 artRect.left, artRect.top, artRect.right, artRect.bottom,
-                intArrayOf(Color.parseColor(#808080), Color.parseColor(#7C7C7C)),
+                intArrayOf(Color.parseColor("#808080"), Color.parseColor("#7C7C7C")),
                 null,
                 Shader.TileMode.CLAMP,
             )
